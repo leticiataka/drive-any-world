@@ -1,0 +1,138 @@
+/* Lettering from road signs (Overpass). The world on screen paints the scene and the bands. */
+:root {
+  color-scheme: light dark;
+  --band-light: #e4f1fa;
+  --band-dark: #18242d;
+  --page: light-dark(#fff, #15171a);
+  --band: light-dark(var(--band-light), var(--band-dark));
+  --ink: light-dark(#17191c, #f0f1f2);
+  --soft: light-dark(#50565d, #a9afb6);
+  --line: light-dark(#cfd3d8, #3a3f45);
+  --car: light-dark(#5a4fcf, #a79ff5);
+  --good: light-dark(#0b7a3b, #5fd08a);
+  /* one color per force, the same on the arrows, the chart and the bars */
+  --traction: light-dark(#257de0, #338ced);
+  --drag: light-dark(#f47230, #e76624);
+  --rolling: light-dark(#00b894, #00a888);
+  --slope: light-dark(#f2a600, #d28e05);
+  --heat: light-dark(#b3b3b3, #6b6b6b);
+  --friction: light-dark(#878787, #8f8f8f);
+  --gearbox: light-dark(#5e5e5e, #b5b5b5);
+  --font: Overpass, 'Helvetica Neue', Arial, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--font); font-variant-numeric: tabular-nums; overflow-x: clip; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+h1, h2 { font-weight: 800; line-height: 1.08; text-wrap: balance; }
+h1 { font-size: clamp(30px, 4.4vw, 48px); margin-bottom: 12px; }
+h2 { font-size: clamp(24px, 3vw, 34px); }
+h3 { font-size: 16px; font-weight: 600; }
+small { display: block; font-size: 14px; line-height: 1.35; color: var(--soft); }
+canvas { display: block; }
+:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
+
+/* layout */
+.band { padding: clamp(24px, 3.4vw, 48px) max(4vw, 16px); }
+.tinted { background: var(--band); transition: background 0.4s; }
+.wrap { max-width: 1240px; margin: auto; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.split { display: grid; gap: 26px 44px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 980px) { .split { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+.lead { margin-top: 6px; max-width: 68ch; }
+
+/* controls */
+button { min-height: 44px; padding: 2px 15px 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--page); color: var(--ink); font: 600 15px/1 var(--font); cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button[aria-pressed='true'] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+label { display: grid; grid-template-columns: 1fr auto; font-size: 15px; color: var(--soft); }
+output { color: var(--ink); font-weight: 600; }
+input[type='range'] { grid-column: 1 / 3; width: 100%; height: 34px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: pan-y; }
+input[type='range']::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--line); }
+input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
+input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: var(--car); border: 3px solid var(--page); box-shadow: 0 0 0 1.5px var(--car); }
+input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--car); border: 3px solid var(--page); box-shadow: 0 0 0 1.5px var(--car); }
+.main-slider { margin: 12px 0 14px; font-size: 17px; }
+.main-slider output { font-size: 24px; font-weight: 800; line-height: 1; }
+.settings { display: grid; align-content: start; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 32px; }
+.options { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 4px; font-size: 15px; color: var(--soft); }
+.options > span { flex: 0 0 100%; }
+.options button { padding: 2px 12px 0; }
+.wide { order: 9; grid-column: 1 / -1; }
+
+/* scene */
+#top { position: relative; height: clamp(390px, 50vh, 500px); overflow: hidden; background: #6db7e8; }
+#top canvas { position: absolute; inset: 0; }
+#top div { position: relative; padding: 18px max(4vw, 16px) 0; pointer-events: none; }
+#top .row { padding: 0; }
+#top button { pointer-events: auto; border-color: transparent; background: rgba(255, 255, 255, 0.93); color: #17191c; }
+#top button[aria-pressed='true'] { background: #17191c; color: #fff; border-color: #fff; }
+#title { color: #0d2638; }
+
+/* instrument panel */
+#status, #race-message { font-size: 19px; font-weight: 600; line-height: 1.35; min-height: 52px; }
+#status + .row { margin-top: 8px; }
+.gauges { align-self: start; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border-radius: 16px; background: light-dark(#17191c, #262a30); color: #fff; }
+.gauges div { padding: 14px 18px 12px; border: 0 solid light-dark(#34383e, #3f454c); }
+.gauges div:nth-child(odd) { border-right-width: 1px; }
+.gauges div:nth-child(-n + 2) { border-bottom-width: 1px; }
+.gauges small { color: #b4bac1; }
+.gauges b { display: block; font-size: clamp(25px, 3vw, 34px); font-weight: 800; line-height: 1.15; white-space: nowrap; }
+.energy { display: flex; gap: 2px; height: 26px; margin: 8px 0; }
+.energy span, .bar span { border-radius: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--soft); }
+.legend svg { vertical-align: middle; margin-right: 6px; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; }
+#energy-legend { min-height: 44px; }
+#energy-legend + h3 { margin-top: 16px; }
+#measured { font-size: 15px; color: var(--soft); }
+
+/* formulas and chart */
+#forces { margin-top: 14px; }
+#formula { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; min-height: 112px; padding-top: 18px; }
+#formula div { display: flex; gap: 9px; }
+#formula p { max-width: 165px; }
+#formula b { display: block; font-size: 24px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+#formula i { font-style: normal; font-size: 22px; line-height: 1.2; color: var(--soft); white-space: nowrap; }
+.plot { position: relative; height: 260px; }
+#chart-legend { margin: 8px 0 6px; }
+
+/* missions */
+#score { font-weight: 400; }
+#reset-missions { margin-top: 12px; }
+#mission-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px 26px; margin-top: 18px; list-style: none; }
+#mission-list li { border-top: 4px solid var(--line); padding-top: 10px; }
+#mission-list .done { border-color: var(--good); }
+#mission-list b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; }
+#mission-list p { color: var(--good); font-weight: 600; font-size: 15px; }
+details { margin-top: 6px; font-size: 15px; color: var(--soft); }
+summary { min-height: 32px; color: var(--ink); cursor: pointer; }
+#toast { position: fixed; left: 50%; bottom: 20px; z-index: 5; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 12px; background: #0b7a3b; color: #fff; font-weight: 600; opacity: 0; transform: translate(-50%, 90px); transition: transform 0.35s, opacity 0.35s; pointer-events: none; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* race */
+#race .settings { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 16px; }
+#race-message { margin: 14px 0 6px; }
+#race-legend { margin-bottom: 10px; }
+.lane { display: grid; grid-template-columns: 200px minmax(0, 1fr) 168px; gap: 6px 20px; align-items: center; padding: 10px 0; border-top: 1.5px solid var(--line); }
+.lane b { font-size: 17px; font-weight: 600; line-height: 1.2; }
+.result b { display: block; font-size: 26px; font-weight: 800; }
+.strip { position: relative; height: 84px; }
+.bar { display: flex; gap: 2px; height: 10px; margin: 4px 0 6px; }
+.timeline { padding-top: 12px; border-top: 1.5px solid var(--line); }
+.timeline .row { margin-top: 6px; }
+@media (max-width: 760px) {
+  .lane { grid-template-columns: minmax(0, 1fr) 150px; }
+  .strip { grid-column: 1 / 3; grid-row: 2; }
+}
+
+/* limits */
+footer { background: #17191c; color: #f0f1f2; }
+footer ul { columns: 2 320px; column-gap: 44px; margin: 16px 0 0; padding-left: 18px; font-size: 15px; }
+footer li { margin-bottom: 10px; break-inside: avoid; }
+footer a { color: #a79ff5; }
+footer .credit { margin-top: 18px; font-size: 15px; color: #b4bac1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

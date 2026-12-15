@@ -1,0 +1,11 @@
+{
+  "name": "drive-any-world",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One car, six worlds: an interactive lab of forces and fuel.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node --test"
+  }
+}

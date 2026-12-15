@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive Any World</title>
+<meta name="description" content="One car, six worlds. Change the speed, wind, slope, tires or planet and watch every force and every drop of fuel respond.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Drive Any World">
+<meta property="og:description" content="One car, six worlds: road, underwater, honey, Moon, Mars and Venus. Watch every force and every drop of fuel respond.">
+<meta property="og:url" content="https://leticiataka.github.io/drive-any-world/">
+<meta property="og:image" content="https://leticiataka.github.io/drive-any-world/assets/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+<header id="top">
+  <canvas id="scene" role="img" aria-label="A car seen from the side, with arrows for traction, drag, tires, slope and weight">A car with its forces drawn as arrows.</canvas>
+  <div>
+    <h1 id="title">Drive Any World</h1>
+    <div class="row" id="worlds" role="group" aria-label="Choose a world">
+      <button type="button" data-value="road" aria-pressed="true">Road</button>
+      <button type="button" data-value="water" aria-pressed="false">Underwater</button>
+      <button type="button" data-value="honey" aria-pressed="false">Honey</button>
+      <button type="button" data-value="moon" aria-pressed="false">Moon</button>
+      <button type="button" data-value="mars" aria-pressed="false">Mars</button>
+      <button type="button" data-value="venus" aria-pressed="false">Venus</button>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="band">
+  <div class="wrap split">
+    <div>
+      <p id="status"></p>
+      <div class="row">
+        <div class="row" id="mode" role="group" aria-label="How to drive">
+          <button type="button" data-value="hold" aria-pressed="true">Hold a speed</button>
+          <button type="button" data-value="pedal" aria-pressed="false">Press the pedal</button>
+        </div>
+        <div class="row" id="pedal-only" hidden>
+          <button type="button" id="brake">Hold to brake</button>
+          <button type="button" id="time">Time 5×</button>
+        </div>
+      </div>
+      <label class="main-slider"><span id="main-label">Speed</span><output id="out-main"></output><input type="range" id="in-main" min="0" max="200" step="1" value="100"></label>
+    </div>
+    <div class="gauges">
+      <div><small>Speed</small><b id="speed">–</b><small id="speed-note">–</small></div>
+      <div><small>Forces against you</small><b id="against">–</b><small id="against-note">–</small></div>
+      <div><small>Power at the wheels</small><b id="power">–</b><small id="power-note">–</small></div>
+      <div><small>Fuel economy</small><b id="economy">–</b><small id="economy-note">–</small></div>
+    </div>
+    <div class="settings">
+      <label><span>Slope</span><output id="out-slope"></output><input type="range" id="in-slope" min="-15" max="25" step="1" value="0"></label>
+      <label><span id="wind-label">Headwind</span><output id="out-headwind"></output><input type="range" id="in-headwind" min="-80" max="120" step="5" value="0"></label>
+      <label><span>Car mass</span><output id="out-mass"></output><input type="range" id="in-mass" min="800" max="3000" step="50" value="1300"></label>
+      <label><span>Tire pressure</span><output id="out-tirePsi"></output><input type="range" id="in-tirePsi" min="12" max="45" step="1" value="32"></label>
+      <div class="options" id="shape" role="group" aria-label="Car shape"><span>Shape</span>
+        <button type="button" data-value="teardrop" aria-pressed="false">Teardrop</button>
+        <button type="button" data-value="hatch" aria-pressed="true">Hatchback</button>
+        <button type="button" data-value="suv" aria-pressed="false">Boxy SUV</button></div>
+      <div class="options" id="allWheel" role="group" aria-label="Driven wheels"><span>Wheels that pull</span>
+        <button type="button" data-value="false" aria-pressed="true">Front</button>
+        <button type="button" data-value="true" aria-pressed="false">All four</button></div>
+      <div class="options" id="gear" role="group" aria-label="Gear"><span>Gear</span>
+        <button type="button" data-value="0" aria-pressed="true">Auto</button>
+        <button type="button" data-value="1" aria-pressed="false" aria-label="1st gear">1</button>
+        <button type="button" data-value="2" aria-pressed="false" aria-label="2nd gear">2</button>
+        <button type="button" data-value="3" aria-pressed="false" aria-label="3rd gear">3</button>
+        <button type="button" data-value="4" aria-pressed="false" aria-label="4th gear">4</button>
+        <button type="button" data-value="5" aria-pressed="false" aria-label="5th gear">5</button></div>
+      <div class="options" id="sealed" role="group" aria-label="Cabin" hidden><span>Cabin</span>
+        <button type="button" data-value="false" aria-pressed="true">Flooded</button>
+        <button type="button" data-value="true" aria-pressed="false">Sealed</button></div>
+      <div class="options wide"><button type="button" id="standard">Back to the standard car</button></div>
+    </div>
+    <div>
+      <h3>Where the fuel’s energy goes</h3>
+      <div class="energy" id="energy-bar"></div>
+      <div class="legend" id="energy-legend"></div>
+      <h3>Stopwatch and tape measure</h3>
+      <p id="measured"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band tinted">
+  <div class="wrap split">
+    <div>
+      <h2>The math behind each force</h2>
+      <small class="lead">Tap a force to see its formula with the numbers of this very moment. One newton (N) is about the weight of a small apple.</small>
+      <div class="row" id="forces" role="group" aria-label="Forces"></div>
+      <div id="formula"></div>
+    </div>
+    <div>
+      <h2>How fast the car can go</h2>
+      <div class="legend" id="chart-legend"></div>
+      <div class="plot"><canvas id="chart" role="img" aria-label="Force against speed: drag, tires with slope, their total, and the most the car can push">Force against speed.</canvas></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Missions <span id="score"></span></h2>
+    <small class="lead">Most have more than one solution. The page notices by itself when you get there.</small>
+    <button type="button" id="reset-missions" hidden>Start missions over</button>
+    <ul id="mission-list"></ul>
+  </div>
+</section>
+
+<section class="band tinted" id="race">
+  <div class="wrap">
+    <h2>Same street, five ways to drive</h2>
+    <small class="lead">A 2.4 km avenue: two red lights on the way and a stop at the end. Build your own driver and try to use less fuel than the eco driver.</small>
+    <div class="settings">
+      <label><span>Pedal</span><output id="out-pedal"></output><input type="range" id="in-pedal" min="15" max="100" step="5" value="50"></label>
+      <label><span>Shift up at</span><output id="out-shiftRpm"></output><input type="range" id="in-shiftRpm" min="1500" max="6000" step="250" value="3000"></label>
+      <label><span>Speed you hold</span><output id="out-cruise"></output><input type="range" id="in-cruise" min="30" max="90" step="5" value="60"></label>
+      <label><span>Foot off before the light</span><output id="out-liftOff"></output><input type="range" id="in-liftOff" min="0" max="500" step="25" value="75"></label>
+    </div>
+    <div class="options" id="coast" role="group" aria-label="When you lift off the pedal"><span>When you lift off the pedal</span>
+      <button type="button" data-value="gear" aria-pressed="true">Stay in gear</button>
+      <button type="button" data-value="neutral" aria-pressed="false">Neutral</button>
+      <button type="button" data-value="off" aria-pressed="false">Engine off, like a hybrid</button></div>
+    <p id="race-message" role="status"></p>
+    <div class="legend" id="race-legend"></div>
+    <div id="lanes"></div>
+    <div class="timeline">
+      <label><span>Trip time</span><output id="out-clock"></output><input type="range" id="clock" min="0" max="1000" step="1" value="0"></label>
+      <div class="row"><button type="button" id="play">Go</button><button type="button" id="pace">Time 12×</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <h2>What this model simplifies</h2>
+    <ul>
+      <li>It’s a generic car: a 1.6-liter engine with 94 hp and fuel with 31 MJ per liter. Fuel use follows a Willans line, not a measured engine map.</li>
+      <li>The engine runs in every world, even flooded or with no oxygen. That’s the fun of it.</li>
+      <li>The ground is the same everywhere: friction 0.9 when dry, 0.6 in liquids. Real loose soil grips differently.</li>
+      <li>The front wheels always carry 60% of the weight, even when the car speeds up or climbs.</li>
+      <li>The car’s volume (0.45 m³ flooded, 3.65 m³ sealed) and the fluid it drags along (4.7 m³) are estimates.</li>
+      <li>In honey, the sticky part of the drag is an order-of-magnitude estimate.</li>
+      <li>Gravity and air density on <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html">Venus</a> and <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html">Mars</a>: NASA. <a href="https://wiki.anton-paar.com/en/flower-honey-blended">Honey at about 22 °C</a>: Anton Paar.</li>
+      <li>Coasting downhill in neutral or with the engine off takes away engine braking and is illegal in some places, Brazil included. Here it only serves to compare the physics.</li>
+    </ul>
+    <p class="credit"><a href="https://github.com/leticiataka/drive-any-world">Source code on GitHub</a></p>
+  </div>
+</footer>
+<div id="toast" role="status"></div>
+</body>
+</html>
