@@ -18,13 +18,15 @@ The first version burned a third too much fuel because its friction was typical 
 
 | What | Model | Reference |
 |---|---|---|
-| Idle | 0.52 L/h | about 0.48 L/h: 0.61 measured on a 2.0, scaled to 1.6 liters |
-| Best efficiency | 36.6% | about 36% for an ordinary gasoline engine in FASTSim |
+| Fuel use from light load to 80% load | 5% less to 3% more | three engines measured on a dynamometer: a 2.0, a Mazda 2.0 and a GM 2.5 |
+| Best efficiency | 36.6% | 35.6 to 37.0% on the same three engines |
+| Idle | 0.52 L/h | 0.39 to 0.58 L/h on measured engines, scaled to 1.6 liters |
 | Steady 80, 100 and 120 km/h | 23.3, 19.0 and 15.4 km/L | within about 2% of simulated midsize sedans, adjusted to this car's road load |
 
 ## What it does not cover
 
-- **One car, one test.** The constants were chosen to match this result, so it is a calibration and not an independent validation.
+- **One car, one test.** The constants were chosen to match the highway result, so that part is a calibration. The engine maps above are the independent check.
+- **Torque at low revs.** This engine gives its full 140 N·m from 1,200 rpm. Measured engines give about 77% of their torque at 1,500 rpm and 91% at 2,500.
 - **City driving.** The model is always warm and always in the best gear. Over the US city test it gives about 20 km/L where the same car measured 15.4.
 - **Above 96 km/h.** The highway test stops there. Faster speeds lean on the physics of drag and on the comparison with simulated sedans.
 - **Below 60 km/h.** Measured cars are nearly flat between 64 and 88 km/h, so the numbers here are a best case.
@@ -32,5 +34,6 @@ The first version burned a third too much fuel because its friction was typical 
 ## Sources
 
 - EPA test car list, 2022: [data on cars used for testing fuel economy](https://www.epa.gov/compliance-and-fuel-economy-data/data-cars-used-testing-fuel-economy). The car data and the speed trace were read from the copies inside [FASTSim 2.1.2](https://pypi.org/project/fastsim/2.1.2/).
-- Idle: [US Department of Energy, from Argonne measurements](https://www.energy.gov/node/1017831).
+- Measured engines: [EPA ALPHA engine maps](https://www.epa.gov/vehicle-and-fuel-emissions-testing/combining-data-complete-engine-alpha-maps) for the Mazda and the GM, and [Argonne's Autonomie documentation, 2023](https://static.nhtsa.gov/nhtsa/downloads/CAFE/2023-NPRM-LD-2b3-2027-2035/Argonne-Databases/Documentation/ANL%20Autonomie%20Model%20Documentation_2023%20NPRM.pdf) for the 2.0.
+- Idle: the same EPA maps and the [US Department of Energy, from Argonne measurements](https://www.energy.gov/node/1017831).
 - Simulated sedans: Argonne's Autonomie results in the [Transportation Energy Data Book, edition 40](https://afdc.energy.gov/files/u/publication/TEDB_Ed_40.pdf).
