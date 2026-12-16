@@ -1,21 +1,15 @@
-// The big picture on top: landscape, car and force arrows.
+// The big picture on top: landscape, car and force arrows put together.
 import { WORLDS } from './worlds.js';
-import { SHAPES, trace } from './shapes.js';
-import { FONT, LIGHT, fit, isDark, noise, still, wrap } from './theme.js';
+import { SHAPES } from './shapes.js';
+import { LOAD_HEIGHT, OVERHANG, drawCar, drawTruck, truckAt } from './car.js';
+import { FULL, dot, lookOf, paintBackdrop, paintRoad, paintWeather, surfaceOf } from './landscape.js';
+import { FONT, LIGHT, fit, noise, still, wrap } from './theme.js';
 import { newtons, num } from './text.js';
 
 const CASING = 'rgba(255,255,255,.95)'; // light outline so arrows read on any sky
 const INK = '#17191c';
-const OUTLINE = '#26215c';
-const FULL = 7; // a bit more than 2π: a full circle for arc() and ellipse()
 
-/* ---------- small drawing helpers ---------- */
-function dot(c, x, y, r) {
-  c.beginPath();
-  c.arc(x, y, r, 0, FULL);
-  c.fill();
-}
-
+/* ---------- arrows and labels ---------- */
 function arrow(c, x, y, length, angle, color, width = 6) {
   if (length < 1) return;
   c.save();
@@ -50,257 +44,23 @@ function tag(c, x, y, text, dir, w) {
   c.fillText(text, left + 7, y + 1.5);
 }
 
-/* ---------- landscape ---------- */
-function backdrop(c, w, h, horizon, id, look, road, clock) {
-  const sky = c.createLinearGradient(0, 0, 0, horizon);
-  sky.addColorStop(0, look.sky[0]);
-  sky.addColorStop(1, look.sky[1]);
-  c.fillStyle = sky;
-  c.fillRect(0, 0, w, h);
-
-  if (id === 'moon') stars(c, w, horizon);
-  if (id === 'mars') {
-    c.fillStyle = '#fff3df';
-    dot(c, w * 0.86, 64, 13);
-  }
-  if (id === 'road') clouds(c, w, horizon, road);
-  if (id === 'venus') haze(c, w, road);
-  if (id === 'water') sunbeams(c, w, horizon, clock);
-  if (id === 'honey') honeycomb(c, w, road);
-
-  const hill = (z, wave, height) =>
-    id === 'mars' // flat-topped mesas
-      ? height * Math.max(-0.5, Math.min(0.7, 1.9 * Math.sin(z / wave) + 0.5 * Math.sin(z / (wave * 0.37))))
-      : height * (0.6 * Math.sin(z / wave) + 0.4 * Math.sin(z / (wave * 0.41) + 1.3));
-  const ridge = (base, wave, height, parallax, color) => {
-    c.fillStyle = color;
-    c.beginPath();
-    c.moveTo(0, h);
-    for (let x = 0; x <= w + 8; x += 8) c.lineTo(x, base - hill(x + road * parallax, wave, height));
-    c.lineTo(w + 8, h);
-    c.fill();
-  };
-  ridge(horizon - 52, 150, 26, 0.07, look.far);
-  if (id === 'water') fish(c, w, horizon, road, clock);
-  ridge(horizon - 16, 95, 14, 0.22, look.near);
-  if (id === 'road') trees(c, w, horizon, road, hill);
-  if (id === 'water') seaweed(c, w, horizon, road, clock);
-}
-
-function stars(c, w, horizon) {
-  c.fillStyle = '#fff';
-  for (let i = 0; i < 90; i++) {
-    c.globalAlpha = 0.35 + 0.65 * noise(i + 200);
-    c.fillRect(noise(i) * w, noise(i + 90) * horizon * 0.85, 1.6, 1.6);
-  }
-  c.globalAlpha = 1;
-  const x = w * 0.86, y = 70; // Earth, half in shadow
-  c.fillStyle = '#3f8fd0';
-  dot(c, x, y, 26);
-  c.fillStyle = '#7bbf6a';
-  c.beginPath();
-  c.ellipse(x - 8, y - 6, 10, 7, 0.5, 0, FULL);
-  c.ellipse(x + 9, y + 9, 8, 5, -0.4, 0, FULL);
-  c.fill();
-  c.fillStyle = 'rgba(7,8,11,.55)';
-  c.beginPath();
-  c.arc(x, y, 26, -0.9, 2.2);
-  c.arc(x - 12, y - 8, 27, 1.75, -0.45, true);
-  c.fill();
-}
-
-function clouds(c, w, horizon, road) {
-  c.fillStyle = isDark() ? 'rgba(190,215,235,.12)' : 'rgba(255,255,255,.6)';
-  for (let i = 0; i < 5; i++) {
-    const x = wrap(i * 290 - road * 0.04, w + 320) - 160;
-    const y = horizon - 176 - 46 * noise(i + 4);
-    c.beginPath();
-    c.ellipse(x, y, 52, 11, 0, 0, FULL);
-    c.ellipse(x - 16, y - 9, 24, 13, 0, 0, FULL);
-    c.ellipse(x + 14, y - 12, 28, 16, 0, 0, FULL);
-    c.fill();
-  }
-}
-
-function haze(c, w, road) {
-  c.strokeStyle = 'rgba(120,70,15,.16)';
-  c.lineWidth = 20;
-  for (let band = 0; band < 4; band++) {
-    c.beginPath();
-    for (let x = -20; x <= w + 20; x += 24) c.lineTo(x, 34 + band * 42 + 9 * Math.sin((x + road * 0.05 + band * 200) / 120));
-    c.stroke();
-  }
-}
-
-function sunbeams(c, w, horizon, clock) {
-  c.fillStyle = 'rgba(255,255,255,.07)';
-  for (let i = 0; i < 5; i++) {
-    const x = w * (0.1 + i * 0.22) + 14 * Math.sin(clock * 0.4 + i);
-    c.beginPath();
-    c.moveTo(x, 0);
-    c.lineTo(x + 46, 0);
-    c.lineTo(x - 30, horizon);
-    c.lineTo(x - 130, horizon);
-    c.fill();
-  }
-}
-
-function honeycomb(c, w, road) {
-  c.strokeStyle = 'rgba(120,65,5,.2)';
-  c.lineWidth = 3;
-  const r = 30, step = r * Math.sqrt(3), shift = road * 0.03;
-  for (let row = 0; row < 7; row++)
-    for (let i = -1; i < w / step + 2; i++) {
-      if (noise(row * 31 + Math.floor(i + shift / step)) > 0.62) continue;
-      const x = i * step - wrap(shift, step) + ((row % 2) * step) / 2;
-      const y = row * r * 1.5 + 6;
-      c.beginPath();
-      for (let q = 0; q < 6; q++) c.lineTo(x + r * Math.sin((q * Math.PI) / 3), y + r * Math.cos((q * Math.PI) / 3));
-      c.closePath();
-      c.stroke();
-    }
-}
-
-function fish(c, w, horizon, road, clock) {
-  c.fillStyle = 'rgba(8,50,76,.8)';
-  for (let i = 0; i < 4; i++) {
-    const dir = i % 2 ? 1 : -1;
-    const x = wrap(i * 330 + clock * 14 * dir - road * 0.15, w + 200) - 100;
-    const y = horizon - 92 - 58 * noise(i + 11) + 5 * Math.sin(clock + i);
-    c.beginPath();
-    c.ellipse(x, y, 13, 6, 0, 0, FULL);
-    c.moveTo(x - dir * 11, y);
-    c.lineTo(x - dir * 21, y - 7);
-    c.lineTo(x - dir * 21, y + 7);
-    c.fill();
-  }
-}
-
-function trees(c, w, horizon, road, hill) {
-  const dark = isDark();
-  for (let i = 0; i < 7; i++) {
-    const x = wrap(i * 210 + 60 * noise(i) - road * 0.22, w + 260) - 130;
-    const y = horizon - 12 - hill(x + road * 0.22, 95, 14);
-    c.fillStyle = dark ? '#3b2e22' : '#6d4f35';
-    c.fillRect(x - 2.5, y - 20, 5, 24);
-    c.fillStyle = dark ? '#1c3524' : '#4f8a48';
-    dot(c, x, y - 30, 15);
-    dot(c, x - 10, y - 21, 11);
-    dot(c, x + 10, y - 21, 11);
-  }
-}
-
-function seaweed(c, w, horizon, road, clock) {
-  c.lineWidth = 5;
-  c.lineCap = 'round';
-  c.strokeStyle = '#1c7a5a';
-  for (let i = 0; i < 8; i++) {
-    const x = wrap(i * 170 + 70 * noise(i + 3) - road * 0.5, w + 200) - 100;
-    c.beginPath();
-    for (let k = 0; k <= 6; k++) c.lineTo(x + 6 * Math.sin(k * 0.9 + clock * 1.3 + i), horizon + 4 - k * (7 + 5 * noise(i)));
-    c.stroke();
-  }
-}
-
-/* ---------- the car ---------- */
-function drawCar(c, s, shape, { id, liquid, spin, rearSpin }) {
-  c.lineJoin = 'round';
-  c.lineWidth = 2;
-  c.strokeStyle = OUTLINE;
-  c.fillStyle = '#7f77dd';
-  trace(c, shape.body, s);
-  c.fill();
-  c.save(); // darker sill
-  c.clip();
-  c.fillStyle = '#675fc9';
-  c.fillRect(-110 * s, -26 * s, 220 * s, 26 * s);
-  c.restore();
-  trace(c, shape.body, s);
-  c.stroke();
-  for (const glass of shape.windows) {
-    c.fillStyle = '#d9ecf7';
-    trace(c, glass, s);
-    c.fill();
-  }
-
-  const [hx, hy] = shape.driver;
-  c.save();
-  trace(c, shape.windows[1], s);
-  c.clip();
-  c.fillStyle = '#f0997b';
-  dot(c, hx * s, -hy * s, 6.5 * s);
-  c.fillStyle = OUTLINE;
-  c.beginPath();
-  c.arc(hx * s - s, -(hy + 2) * s, 6.5 * s, Math.PI, 0);
-  c.fill();
-  c.fillRect((hx - 9) * s, -(hy - 6) * s, 18 * s, 20 * s);
-  if (id === 'moon' || id === 'mars' || id === 'venus') { // helmet
-    c.strokeStyle = '#fff';
-    c.lineWidth = 2.5;
-    c.beginPath();
-    c.arc(hx * s, -hy * s, 9 * s, 0, FULL);
-    c.stroke();
-  }
-  c.restore();
-
-  c.strokeStyle = OUTLINE;
-  c.lineWidth = 2;
-  for (const glass of shape.windows) {
-    trace(c, glass, s);
-    c.stroke();
-  }
-  if (liquid) { // snorkel
-    const top = shape.height;
-    c.strokeStyle = '#f2a600';
-    c.lineWidth = 4 * s;
-    c.beginPath();
-    c.moveTo((hx + 9) * s, -(hy - 2) * s);
-    c.lineTo((hx + 9) * s, -(top + 14) * s);
-    c.quadraticCurveTo((hx + 9) * s, -(top + 23) * s, (hx - 1) * s, -(top + 22) * s);
-    c.stroke();
-  }
-  c.fillStyle = '#ffe08a';
-  c.fillRect(70 * s, -shape.headlight * s, 5 * s, 7 * s);
-  c.fillStyle = '#e24b4a';
-  c.fillRect(shape.taillight[0] * s, -shape.taillight[1] * s, 5 * s, 7 * s);
-
-  for (const [x, angle] of [[-46, rearSpin], [46, spin]]) {
-    const r = shape.wheel * s;
-    c.save();
-    c.translate(x * s, -r);
-    c.fillStyle = '#1d1f22';
-    dot(c, 0, 0, r + 1.5 * s);
-    c.rotate(angle);
-    c.fillStyle = '#d4d6d9';
-    dot(c, 0, 0, r * 0.56);
-    c.strokeStyle = '#1d1f22';
-    c.lineWidth = 2.2;
-    for (let q = 0; q < 3; q++) {
-      c.rotate(Math.PI / 3);
-      c.beginPath();
-      c.moveTo(-r * 0.56, 0);
-      c.lineTo(r * 0.56, 0);
-      c.stroke();
-    }
-    c.restore();
-  }
-}
-
 /* ---------- the scene ---------- */
 export function createScene(canvas) {
   let road = 0, flow = 0, spin = 0, clock = 0, lift = 0; // things that keep moving between frames
   let range = 1400; // newtons that fill the longest arrow
+  let gap = 0; // the truck glides to its new distance
 
   function draw(dt, { s, v, mode, now }) {
     const [c, w, h] = fit(canvas);
-    const id = s.world;
-    const world = WORLDS[id];
-    const look = world.night && isDark() ? { ...world, ...world.night } : world;
+    const world = WORLDS[s.world];
+    const look = lookOf(s);
     const { f } = now;
     const shape = SHAPES[s.shape];
     const k = Math.max(0.68, Math.min(1.35, w / 600)); // drawing scale
     const cx = w / 2, ground = h - 86, tilt = f.angle;
     const pace = v * 14 * k; // road speed on screen, px/s
+    const truck = s.world === 'road' && s.truck;
+    const [behind, ahead] = OVERHANG[s.wing];
 
     if (!still) {
       road += pace * dt;
@@ -308,39 +68,43 @@ export function createScene(canvas) {
       spin += ((now.slipping ? Math.max(pace * 3, 500) : pace) / (shape.wheel * k)) * dt;
       clock += dt;
     }
-    backdrop(c, w, h, ground, id, look, road, clock);
+    gap += ((truck || 160) - gap) * (still ? 1 : Math.min(1, dt * 5));
     lift += ((f.normal <= 0 ? 52 : 0) - lift) * Math.min(1, dt * 3);
     const up = lift + (lift > 2 ? 5 * Math.sin(clock * 2) : 0);
+    const onSlope = (paint) => { // the road, the car and the arrows tilt with the slope
+      c.save();
+      c.translate(cx, ground);
+      c.rotate(-tilt);
+      paint();
+      c.restore();
+    };
 
-    // Road, flow lines, car and arrows live in a frame tilted with the slope.
-    c.save();
-    c.translate(cx, ground);
-    c.rotate(-tilt);
-    c.fillStyle = look.ground;
-    c.fillRect(-w, 0, 2 * w, h);
-    c.fillStyle = look.lane;
-    c.fillRect(-w, 0, 2 * w, 30);
-    c.fillStyle = look.dash;
-    for (let x = -w - wrap(road, 84); x < w; x += 84) c.fillRect(x, 13, 40, 4);
-    c.fillStyle = id === 'moon' ? 'rgba(0,0,0,.16)' : 'rgba(0,0,0,.12)'; // craters or pebbles
-    for (let i = 0; i < 14; i++) {
-      const r = id === 'moon' ? 10 + 16 * noise(i + 40) : 3 + 5 * noise(i + 40);
+    paintBackdrop(c, { w, horizon: ground, h, s, look, road, clock });
+    onSlope(() => {
+      paintRoad(c, { w, h, s, look, road });
+      streamlines(c, { w, k, shape, world, look, flow, clock, up, extra: LOAD_HEIGHT[s.roof], gap: truck ? gap : Infinity });
+      if (truck || gap < 150) {
+        drawTruck(c, k, gap, road);
+        if (f.rho > 0 && Math.abs(f.airspeed) > 1) eddies(c, k, look, gap, clock);
+      }
+      if (world.liquid) bubbles(c, k, shape, s.world, clock, pace, up);
+      c.fillStyle = 'rgba(0,0,0,.28)'; // shadow
       c.beginPath();
-      c.ellipse(wrap(i * 150 + 90 * noise(i + 20) - road, 2 * w) - w, 44 + 30 * noise(i + 60), r, r * 0.32, 0, 0, FULL);
+      c.ellipse(-4 * k, 3, (84 - up * 0.5) * k, 5, 0, 0, FULL);
       c.fill();
-    }
-    streamlines(c, w, k, shape, world, look, flow, up);
-    if (world.liquid) bubbles(c, k, shape, id, clock, pace, up);
-    c.fillStyle = 'rgba(0,0,0,.28)'; // shadow
-    c.beginPath();
-    c.ellipse(-4 * k, 3, (84 - up * 0.5) * k, 5, 0, 0, FULL);
-    c.fill();
-    c.save();
-    c.translate(0, -up);
-    const rolling = road / (shape.wheel * k);
-    drawCar(c, k, shape, { id, liquid: world.liquid, spin, rearSpin: s.allWheel || !now.slipping ? spin : rolling });
-    if (now.slipping && !still) wheelspin(c, k, shape, id, clock);
-    c.restore();
+      c.save();
+      c.translate(0, -up);
+      const rolling = road / (shape.wheel * k);
+      const blow = Math.max(-1, Math.min(1, (f.rho * f.airspeed * Math.abs(f.airspeed)) / 220 || 0));
+      drawCar(c, k, shape, {
+        s, liquid: world.liquid, helmet: ['moon', 'mars', 'venus'].includes(s.world),
+        spin, rearSpin: s.allWheel || !now.slipping ? spin : rolling, blow, clock,
+      });
+      if (!still && now.slipping) wheelspin(c, k, shape, s, clock);
+      if (!still && surfaceOf(s) !== 'dry' && surfaceOf(s) !== 'ice' && v > 5) spray(c, k, shape, s, v, clock);
+      c.restore();
+    });
+    paintWeather(c, { w, h, s, clock, airspeed: f.airspeed });
 
     const list = [
       ['traction', now.push >= 0 ? 'Traction' : 'Engine braking', now.push, 14],
@@ -353,34 +117,44 @@ export function createScene(canvas) {
     let goal = 1400;
     while (goal < largest * 0.98) goal *= 2;
     range += (goal - range) * Math.min(1, dt * 8);
-    const room = w / 2 - Math.max(shape.tail, 80) * k;
+    const tail = shape.tail + behind, nose = 80 + ahead;
+    const room = w / 2 - Math.max(tail, nose) * k;
     const longest = Math.max(40, Math.min(250, room - (w < 600 ? 16 : 130)));
     const tags = [];
-    for (const [key, name, force, height] of list) {
-      if (Math.abs(force) < 0.5) continue;
-      const dir = Math.sign(force);
-      const length = Math.max(6, Math.min(1.02, Math.abs(force) / range) * longest);
-      const x = dir > 0 ? 80 * k + 6 : -shape.tail * k - 6;
-      const y = height * k + up;
-      arrow(c, x, -y, length, dir > 0 ? 0 : Math.PI, key === 'brake' ? '#a32d2d' : LIGHT[key], 7);
-      const tip = x + dir * (length + 10);
-      tags.push({
-        x: cx + tip * Math.cos(tilt) - y * Math.sin(tilt),
-        y: ground - tip * Math.sin(tilt) - y * Math.cos(tilt),
-        text: `${name} ${newtons(Math.abs(force))}`, dir,
-      });
-    }
-    c.restore();
+    onSlope(() => {
+      for (const [key, name, force, height] of list) {
+        if (Math.abs(force) < 0.5) continue;
+        const dir = Math.sign(force);
+        const length = Math.max(6, Math.min(1.02, Math.abs(force) / range) * longest);
+        const x = dir > 0 ? nose * k + 6 : -tail * k - 6;
+        const y = height * k + up;
+        arrow(c, x, -y, length, dir > 0 ? 0 : Math.PI, key === 'brake' ? '#a32d2d' : LIGHT[key], 7);
+        const tip = x + dir * (length + 10);
+        tags.push({
+          x: cx + tip * Math.cos(tilt) - y * Math.sin(tilt),
+          y: ground - tip * Math.sin(tilt) - y * Math.cos(tilt),
+          text: `${name} ${newtons(Math.abs(force))}`, dir,
+        });
+      }
+    });
 
     // Vertical arrows use their own ruler: weight is far larger than the rest.
     const vertical = 64 / 30000; // px per newton
     arrow(c, cx, ground + 4 - up, f.weight * vertical, Math.PI / 2, INK, 6);
     tag(c, cx + 15, ground + Math.max(16, Math.min(62, f.weight * vertical)) - up, `Weight ${newtons(f.weight)}`, 1, w);
-    const roof = ground - (shape.height + 4) * k - up;
+    const roof = ground - (shape.height + LOAD_HEIGHT[s.roof] + 4) * k - up;
     if (world.liquid) {
       const length = Math.min(f.buoyancy * vertical * 1.3, roof - 120);
       arrow(c, cx - 20 * k, roof, Math.max(6, length), -Math.PI / 2, '#d4537e', 6);
       tag(c, cx - 20 * k - 14, roof - Math.max(14, length / 2), `Buoyancy ${newtons(f.buoyancy)}`, -1, w);
+    }
+    if (f.downforce > 20) {
+      const length = Math.max(12, Math.min(90, f.downforce * vertical));
+      const f1 = s.wing === 'f1';
+      const x = cx - (shape.tail + (f1 ? 4 : -14)) * k;
+      const y = ground - (Math.max(shape.wing[2], f1 ? 80 : 0) + 14) * k - up - (world.liquid ? 30 : 0); // clear of the buoyancy label
+      arrow(c, x, y - length, length, Math.PI / 2, '#8a3ffc', 6);
+      tag(c, x - 12, y - length / 2, `Downforce ${newtons(f.downforce)}`, -1, w);
     }
     const net = now.push - f.total - now.brake;
     if (mode === 'pedal' && Math.abs(now.accel) > 0.025) {
@@ -389,6 +163,10 @@ export function createScene(canvas) {
       const x = cx + dir * 14 * k;
       arrow(c, x, roof - 16, length, dir > 0 ? 0 : Math.PI, '#534ab7', 7);
       tag(c, x + dir * (length + 10), roof - 16, `Net force ${newtons(Math.abs(net))}`, dir, w);
+    }
+    if (truck) {
+      const x = cx + truckAt(gap) * k;
+      tag(c, Math.min(x + 12, w - 130), ground - 108 * k, `Truck ${num(s.truck)} m ahead`, 1, w);
     }
     if (w >= 600)
       for (const dir of [-1, 1]) { // labels never touch each other
@@ -404,25 +182,47 @@ export function createScene(canvas) {
   return { draw };
 }
 
-function streamlines(c, w, k, shape, world, look, flow, up) {
+/* ---------- air, water and whatever the wheels throw ---------- */
+function streamlines(c, { w, k, shape, world, look, flow, clock, up, extra, gap }) {
   c.strokeStyle = look.streak;
   c.lineWidth = world.streakWidth;
   c.lineCap = 'round';
   const period = w + 320;
-  const wake = shape.tail + shape.wake;
+  const wake = shape.tail + shape.wake + extra;
+  const shade = Math.exp(-gap / 25); // how much of the wind the truck takes away
   for (let i = 0; i < world.streaks; i++) {
     const height = 4 + noise(i) * 170;
     const length = (world.streakWidth > 4 ? 64 : 70 + noise(i + 9) * 80) * k;
     const start = wrap(noise(i + 30) * period - flow * (0.85 + 0.3 * noise(i + 5)), period) - period / 2;
+    c.globalAlpha = 1 - 0.7 * shade;
     c.beginPath();
     for (let j = 0; j <= 12; j++) {
       const x = start + (length * j) / 12;
       const t = x / k;
       const bump = Math.exp(-((Math.abs(t) / (t > 0 ? 90 : wake)) ** 2.3)); // rises over the car, sinks behind it
-      c.lineTo(x, -(height * k + bump * (shape.height + 9) * k * Math.max(0, 1 - height / 200) + up * bump));
+      const churn = 9 * shade * Math.sin(t * 0.07 + clock * 6 + i * 2); // broken air behind the truck
+      c.lineTo(x, -(height * k + bump * (shape.height + extra + 9) * k * Math.max(0, 1 - height / (200 + extra)) + up * bump + churn * k));
     }
     c.stroke();
   }
+  c.globalAlpha = 1;
+}
+
+/** Swirls that fill the hole the truck leaves in the air. */
+function eddies(c, k, look, gap, clock) {
+  const from = truckAt(gap) - 10, to = 78;
+  c.strokeStyle = look.streak;
+  c.lineWidth = 2;
+  c.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const t = (clock * 0.4 + i / 7) % 1;
+    const x = from + (to - from) * t, y = 34 + 104 * noise(i + 70), r = (7 + 9 * noise(i + 80)) * (1 - 0.35 * t);
+    c.globalAlpha = 0.95 * (1 - t) * Math.exp(-gap / 40);
+    c.beginPath();
+    c.arc(x * k, -y * k, r * k, clock * 4 + i * 2, clock * 4 + i * 2 + 4.6);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
 }
 
 function bubbles(c, k, shape, id, clock, pace, up) {
@@ -433,15 +233,29 @@ function bubbles(c, k, shape, id, clock, pace, up) {
   }
 }
 
-function wheelspin(c, k, shape, id, clock) {
-  const moon = id === 'moon'; // with no air, dust flies in arcs instead of billowing
-  c.fillStyle = 'rgba(255,255,255,.55)';
+const DUST = { sand: 'rgba(205,160,90,.6)', gravel: 'rgba(150,130,104,.55)', snow: 'rgba(255,255,255,.85)', rain: 'rgba(220,232,240,.5)' };
+
+function wheelspin(c, k, shape, s, clock) {
+  const moon = s.world === 'moon'; // with no air, dust flies in arcs instead of billowing
+  c.fillStyle = DUST[surfaceOf(s)] || 'rgba(255,255,255,.55)';
   for (let i = 0; i < (moon ? 16 : 5); i++) {
     const t = (clock * (moon ? 1.1 : 2.2) + noise(i)) % 1;
     const x = (46 - shape.wheel) * k;
     if (moon) dot(c, x - t * (50 + 40 * noise(i + 7)) * k, -(3 + (1 + noise(i + 3)) * 34 * t * (1 - t) * 2) * k, 1.7);
     else dot(c, x - t * 42 * k, -(4 + t * 16) * k, (3 + t * 7) * k);
   }
+}
+
+/** Water, snow or dust lifted by the rear wheels. */
+function spray(c, k, shape, s, v, clock) {
+  const strength = Math.min(1, v / 32);
+  c.fillStyle = DUST[surfaceOf(s)];
+  for (let i = 0; i < 9; i++) {
+    const t = (clock * 1.9 + noise(i + 15)) % 1;
+    c.globalAlpha = (1 - t) * strength;
+    dot(c, (-46 - shape.wheel - t * 74 * strength) * k, -(3 + t * (12 + 22 * noise(i + 33)) * strength) * k, (2.5 + t * 8) * k);
+  }
+  c.globalAlpha = 1;
 }
 
 function rulers(c, h, range, longest, vertical) {

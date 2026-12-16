@@ -43,3 +43,21 @@ export const WORLDS = {
     title: '#2d1c05', band: ['#f8ecd0', '#292010'],
   },
 };
+
+// How the road world changes with what covers the ground. At night these colors are darkened (see landscape.js).
+export const SURFACES = {
+  rain: {
+    place: 'in heavy rain', sky: ['#7892a5', '#c6d3db'], far: '#8ea6b0', near: '#6a8f5f', ground: '#5b6268', lane: '#30353a', dash: '#e3e7ea',
+    streak: 'rgba(255,255,255,.5)',
+  },
+  gravel: { place: 'on gravel', near: '#93ad6b', ground: '#a4937a', lane: '#8d7d66', dash: 'transparent' },
+  snow: {
+    place: 'on snow', sky: ['#93b4cb', '#e6eff5'], far: '#c3d5df', near: '#eaf1f5', ground: '#f2f6f9', lane: '#dbe5eb', dash: 'transparent',
+    streak: 'rgba(96,132,158,.45)',
+  },
+  ice: {
+    place: 'on ice', sky: ['#7fb4da', '#dff0f9'], far: '#b5d1de', near: '#dfecf2', ground: '#cfe4ee', lane: '#9fc9dd', dash: 'rgba(255,255,255,.75)',
+    streak: 'rgba(70,118,150,.4)',
+  },
+  sand: { place: 'in the sand', sky: ['#4fa8e6', '#dcf0fa'], far: '#e6ca96', near: '#dab272', ground: '#e8cc95', lane: '#d8b676', dash: 'transparent' },
+};

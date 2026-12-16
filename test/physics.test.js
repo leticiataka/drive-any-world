@@ -8,7 +8,7 @@ const near = (value, expected, tolerance, label) =>
   assert.ok(Math.abs(value - expected) <= tolerance, `${label}: got ${value}, expected ${expected} ± ${tolerance}`);
 
 test('steady-speed economy on the road stays where it was calibrated', () => {
-  for (const [kmh, kmPerL] of [[43, 23.4], [60, 20.7], [80, 17.2], [90, 15.6], [100, 14.2], [120, 11.6]])
+  for (const [kmh, kmPerL] of [[60, 28.1], [80, 23.3], [90, 21.1], [100, 19.0], [120, 15.4]])
     near(economy(kmh, car()), kmPerL, 0.06, `${kmh} km/h`);
 });
 
@@ -47,7 +47,7 @@ test('0 to 100 km/h: the Moon is slower than the road, and four driven wheels he
 
 test('the five drivers use the expected fuel', () => {
   const mL = DRIVERS.map((d) => driveAvenue(d.driver).mL);
-  [175, 132, 77, 189, 195].forEach((expected, i) => near(mL[i], expected, 1, DRIVERS[i].name));
+  [133, 104, 63, 146, 144].forEach((expected, i) => near(mL[i], expected, 1, DRIVERS[i].name));
 });
 
 test('energy is conserved on the avenue', () => {

@@ -19,6 +19,8 @@
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
+<main>
+<div id="lab">
 
 <header id="top">
   <canvas id="scene" role="img" aria-label="A car seen from the side, with arrows for traction, drag, tires, slope and weight">A car with its forces drawn as arrows.</canvas>
@@ -33,9 +35,9 @@
       <button type="button" data-value="venus" aria-pressed="false">Venus</button>
     </div>
   </div>
+  <p id="readout"></p>
 </header>
 
-<main>
 <section class="band">
   <div class="wrap split">
     <div>
@@ -63,7 +65,7 @@
       <label><span id="wind-label">Headwind</span><output id="out-headwind"></output><input type="range" id="in-headwind" min="-80" max="120" step="5" value="0"></label>
       <label><span>Car mass</span><output id="out-mass"></output><input type="range" id="in-mass" min="800" max="3000" step="50" value="1300"></label>
       <label><span>Tire pressure</span><output id="out-tirePsi"></output><input type="range" id="in-tirePsi" min="12" max="45" step="1" value="32"></label>
-      <div class="options" id="shape" role="group" aria-label="Car shape"><span>Shape</span>
+      <div class="options" id="shape" role="group" aria-label="Shape"><span>Shape</span>
         <button type="button" data-value="teardrop" aria-pressed="false">Teardrop</button>
         <button type="button" data-value="hatch" aria-pressed="true">Hatchback</button>
         <button type="button" data-value="suv" aria-pressed="false">Boxy SUV</button></div>
@@ -77,10 +79,9 @@
         <button type="button" data-value="3" aria-pressed="false" aria-label="3rd gear">3</button>
         <button type="button" data-value="4" aria-pressed="false" aria-label="4th gear">4</button>
         <button type="button" data-value="5" aria-pressed="false" aria-label="5th gear">5</button></div>
-      <div class="options" id="sealed" role="group" aria-label="Cabin" hidden><span>Cabin</span>
+      <div class="options" id="sealed" role="group" aria-label="Cabin" data-only="liquid" hidden><span>Cabin</span>
         <button type="button" data-value="false" aria-pressed="true">Flooded</button>
         <button type="button" data-value="true" aria-pressed="false">Sealed</button></div>
-      <div class="options wide"><button type="button" id="standard">Back to the standard car</button></div>
     </div>
     <div>
       <h3>Where the fuel’s energy goes</h3>
@@ -89,8 +90,46 @@
       <h3>Stopwatch and tape measure</h3>
       <p id="measured"></p>
     </div>
+    <div class="settings" id="everyday">
+      <h2 class="wide">Everyday choices</h2>
+      <div class="options" id="windows" role="group" aria-label="Windows"><span>Windows</span>
+        <button type="button" data-value="false" aria-pressed="true">Closed</button>
+        <button type="button" data-value="true" aria-pressed="false">Open</button></div>
+      <div class="options" id="airCon" role="group" aria-label="Air conditioning"><span>Air conditioning</span>
+        <button type="button" data-value="false" aria-pressed="true">Off</button>
+        <button type="button" data-value="true" aria-pressed="false">On</button></div>
+      <div class="options wide" id="roof" role="group" aria-label="On the roof"><span>On the roof</span>
+        <button type="button" data-value="none" aria-pressed="true">Nothing</button>
+        <button type="button" data-value="rack" aria-pressed="false">Empty rack</button>
+        <button type="button" data-value="box" aria-pressed="false">Cargo box</button>
+        <button type="button" data-value="bikes" aria-pressed="false">Two bikes</button>
+        <button type="button" data-value="tree" aria-pressed="false">Christmas tree</button></div>
+      <div class="options wide" id="wing" role="group" aria-label="Wings"><span>Wings</span>
+        <button type="button" data-value="none" aria-pressed="true">None</button>
+        <button type="button" data-value="gt" aria-pressed="false">Racing wing</button>
+        <button type="button" data-value="f1" aria-pressed="false">Formula 1 wings</button></div>
+      <div class="options wide" id="ground" role="group" aria-label="Under the tires" data-only="road"><span>Under the tires</span>
+        <button type="button" data-value="dry" aria-pressed="true">Dry road</button>
+        <button type="button" data-value="rain" aria-pressed="false">Heavy rain</button>
+        <button type="button" data-value="gravel" aria-pressed="false">Gravel</button>
+        <button type="button" data-value="snow" aria-pressed="false">Snow</button>
+        <button type="button" data-value="ice" aria-pressed="false">Ice</button>
+        <button type="button" data-value="sand" aria-pressed="false">Sand</button></div>
+      <label data-only="road"><span>Truck ahead</span><output id="out-truck"></output><input type="range" id="in-truck" min="2" max="101" step="1" value="101"><small id="note-truck"></small></label>
+      <label data-only="road"><span>Altitude</span><output id="out-altitude"></output><input type="range" id="in-altitude" min="0" max="5400" step="50" value="0"><small id="note-altitude"></small></label>
+      <label data-only="liquid" hidden><span>Depth</span><output id="out-depth"></output><input type="range" id="in-depth" min="1" max="100" step="1" value="5"><small id="note-depth"></small></label>
+    </div>
+    <div>
+      <h3>What each change costs <span id="receipt-speed"></span></h3>
+      <p id="receipt-total"></p>
+      <ul id="receipt"></ul>
+      <small id="receipt-note" hidden>The parts don’t add up exactly: each price is what you would save by undoing only that change.</small>
+      <button type="button" id="standard">Back to the standard car</button>
+    </div>
   </div>
 </section>
+
+</div>
 
 <section class="band tinted">
   <div class="wrap split">
@@ -146,12 +185,13 @@
   <div class="wrap">
     <h2>What this model simplifies</h2>
     <ul>
-      <li>It’s a generic car: a 1.6-liter engine with 94 hp and fuel with 31 MJ per liter. Fuel use follows a Willans line, not a measured engine map.</li>
+      <li>It’s a generic car with a 1.6-liter engine, 94 hp and gasoline with 31 MJ per liter. The engine is set so that a real 1.6 gets its <a href="https://github.com/leticiataka/drive-any-world/blob/main/docs/calibration.md">measured economy on the US highway test</a>.</li>
+      <li>The engine is always warm and in its best gear. Real city driving uses more, and below 60 km/h the numbers here are a best case.</li>
       <li>The engine runs in every world, even flooded or with no oxygen. That’s the fun of it.</li>
-      <li>The ground is the same everywhere: friction 0.9 when dry, 0.6 in liquids. Real loose soil grips differently.</li>
-      <li>The front wheels always carry 60% of the weight, even when the car speeds up or climbs.</li>
-      <li>The car’s volume (0.45 m³ flooded, 3.65 m³ sealed) and the fluid it drags along (4.7 m³) are estimates.</li>
-      <li>In honey, the sticky part of the drag is an order-of-magnitude estimate.</li>
+      <li>Windows, roof loads, wings, rain, sand and the rest come from <a href="https://github.com/leticiataka/drive-any-world/blob/main/docs/everyday-numbers.md">published tests</a>, simplified to one number each. Your car will differ.</li>
+      <li>Outside the road, the ground is the same everywhere: friction 0.9 when dry, 0.6 in liquids. Real loose soil grips differently.</li>
+      <li>The front wheels always carry 60% of the weight, even when the car speeds up, climbs or wears wings.</li>
+      <li>The car’s volume (0.45 m³ flooded, 3.65 m³ sealed) and the fluid it drags along (4.7 m³) are estimates. In honey, so is the sticky part of the drag.</li>
       <li>Gravity and air density on <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html">Venus</a> and <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html">Mars</a>: NASA. <a href="https://wiki.anton-paar.com/en/flower-honey-blended">Honey at about 22 °C</a>: Anton Paar.</li>
       <li>Coasting downhill in neutral or with the engine off takes away engine braking and is illegal in some places, Brazil included. Here it only serves to compare the physics.</li>
     </ul>

@@ -1,6 +1,6 @@
 // Every sentence the page builds while it runs. Fixed text lives in index.html.
 import { WORLDS } from './worlds.js';
-import { CAR } from './physics.js';
+import { CAR, DEFAULTS } from './physics.js';
 
 export const num = (x, digits = 0) =>
   (Math.abs(x) < 0.5 / 10 ** digits ? 0 : x).toLocaleString('en-US', {
@@ -19,6 +19,10 @@ export const gearName = (gear) => `${ORDINAL[gear]} gear`;
 export function situation(now, pedal) {
   const { f } = now;
   const net = now.push - f.total - now.brake;
+  if (f.aquaplaning)
+    return `Aquaplaning: at this speed the tires climb on top of the water. Only ${newtons(f.brakeGrip)} of grip is left, for braking and steering too.`;
+  if (now.possible && f.netWeight > 0 && f.downforce > f.netWeight)
+    return `Downforce (${newtons(f.downforce)}) beats the weight: at this speed the car could drive on the ceiling.`;
   switch (now.state) {
     case 'floating':
       return `The car floats: buoyancy (${newtons(f.buoyancy)}) beats its weight (${newtons(f.weight)}) and the wheels leave the ground.`;
@@ -73,12 +77,14 @@ export function formula(id, now, s, { mode, pedal }) {
   const kW = (watts) => `${num(watts / 1000, 1)} kW`;
   const net = now.push - f.total - now.brake;
   const balanced = mode === 'hold' && now.possible;
+  const surface = s.world === 'road' ? s.ground : 'dry';
   switch (id) {
     case 'drag': {
       const sticky = Math.abs(f.viscous) > 1;
       return [
-        ['½ ×', num(w.rho, w.rho && w.rho < 1 ? 3 : w.rho && w.rho < 10 ? 1 : 0), `density of the ${fluid}, kg/m³`],
+        ['½ ×', num(f.rho, f.rho && f.rho < 0.1 ? 3 : f.rho && f.rho < 10 ? (f.rho === 1.2 ? 1 : 2) : 0), `density of the ${fluid}, kg/m³`],
         ['×', num(f.dragArea, 2), 'shape × frontal area, m²'],
+        ...(f.shelter < 0.995 ? [['×', num(f.shelter, 2), 'share of the wind the truck lets through']] : []),
         ['×', `${num(f.airspeed, 1)}²`, `speed through the ${fluid}, m/s`],
         ...(sticky ? [['+', newtons(f.viscous), 'stickiness, grows with speed']] : []),
         ['=', newtons(f.drag), !w.rho ? 'no air, no drag' : sticky ? 'part grows with v, part with v²' : 'double the speed, four times the force'],
@@ -86,9 +92,9 @@ export function formula(id, now, s, { mode, pedal }) {
     }
     case 'rolling':
       return [
-        ['', num(f.crr, 4), 'rubber squashing and springing back'],
-        ['×', newtons(f.normal), 'push against the ground'],
-        ['=', newtons(f.rolling), 'barely changes with speed'],
+        ['', num(f.crr, f.crr < 0.1 ? 4 : 2), { sand: 'tires plowing through sand', snow: 'rubber and snow being squashed', gravel: 'rubber and stones giving way' }[surface] || 'rubber squashing and springing back'],
+        ['×', newtons(f.normal), f.downforce > 50 ? 'weight plus downforce' : 'push against the ground'],
+        ['=', newtons(f.rolling), f.downforce > 50 ? 'grows with the downforce' : 'barely changes with speed'],
       ];
     case 'slope':
       return [
@@ -111,8 +117,8 @@ export function formula(id, now, s, { mode, pedal }) {
       ];
     case 'grip':
       return [
-        ['', num(w.mu, 1), 'friction between tire and ground'],
-        ['×', newtons(f.normal), f.buoyancy > 50 ? `weight ${num(f.weight)} − buoyancy ${num(f.buoyancy)}` : 'push against the ground'],
+        ['', num(f.mu, 2), `friction between tire and ${{ rain: 'wet road', gravel: 'gravel', snow: 'snow', ice: 'ice', sand: 'sand' }[surface] || 'ground'}`],
+        ['×', newtons(f.normal), [f.buoyancy > 50 && `weight ${num(f.weight)} − buoyancy ${num(f.buoyancy)}`, f.downforce > 50 && `${f.buoyancy > 50 ? '' : 'weight '}+ downforce ${num(f.downforce)}`].filter(Boolean).join(' ') || 'push against the ground'],
         ['×', s.allWheel ? '100%' : '60%', 'share of the weight on the driven wheels'],
         ['=', newtons(f.grip), 'more than this and it slips'],
       ];
@@ -132,6 +138,54 @@ export function formula(id, now, s, { mode, pedal }) {
       ];
   }
 }
+
+/* ---------- everyday choices ---------- */
+const NAMES = {
+  shape: { teardrop: 'Teardrop shape', hatch: 'Hatchback shape', suv: 'Boxy SUV shape' },
+  roof: { rack: 'Empty roof rack', box: 'Cargo box', bikes: 'Two bikes on the roof', tree: 'Christmas tree' },
+  wing: { gt: 'Racing wing', f1: 'Formula 1 wings' },
+  ground: { rain: 'Heavy rain', gravel: 'Gravel', snow: 'Snow', ice: 'Ice', sand: 'Sand' },
+};
+
+/** A changed setting, in a few words. */
+export function changeName(key, s) {
+  if (NAMES[key]) return NAMES[key][s[key]];
+  const heavier = s.mass - DEFAULTS.mass;
+  const wind = WORLDS[s.world].liquid ? ['Current against you', 'Current behind you'] : ['Headwind', 'Tailwind'];
+  return {
+    mass: `${num(Math.abs(heavier))} kg ${heavier > 0 ? 'heavier' : 'lighter'}`,
+    slope: `${s.slope < 0 ? 'Downhill' : 'Uphill'}, ${Math.abs(s.slope)}%`,
+    headwind: `${wind[s.headwind < 0 ? 1 : 0]}, ${num(Math.abs(s.headwind))} km/h`,
+    tirePsi: `Tires at ${s.tirePsi} psi`,
+    allWheel: 'All four wheels pull',
+    gear: s.gear ? `Locked in ${gearName(s.gear - 1)}` : '',
+    sealed: 'Sealed cabin',
+    windows: 'Open windows',
+    airCon: 'Air conditioning',
+    truck: `Truck ${s.truck} m ahead`,
+    altitude: `${num(s.altitude)} m above sea level`,
+  }[key];
+}
+
+const PLACES = [[750, 'São Paulo'], [1600, 'Denver'], [2250, 'Mexico City'], [2850, 'Quito'], [3650, 'La Paz'], [5350, 'Everest base camp']];
+
+/** Short explanations that sit under some sliders. */
+export const notes = {
+  truck: (s, v) => {
+    if (!s.truck) return 'Follow a truck and let it break the wind for you.';
+    const safe = 2 * v; // two seconds
+    return s.truck >= safe
+      ? 'A safe distance: you would see the road and have time to brake.'
+      : `Only in a simulator! On a real road keep at least 2 seconds, ${num(safe)} m at this speed.`;
+  },
+  altitude: (s, v, f) => {
+    if (!s.altitude) return 'Higher up, the air is thinner.';
+    const place = PLACES.find(([height]) => Math.abs(height - s.altitude) < 30);
+    return `${num((1 - f.rho / WORLDS.road.rho) * 100)}% less air: less drag, and less oxygen for the engine.${place ? ` About as high as ${place[1]}.` : ''}`;
+  },
+  depth: (s, v, f) =>
+    `The ${WORLDS[s.world].fluid.toLowerCase()} holds each door shut with ${newtons(f.door)}, the weight of ${num(f.door / (DEFAULTS.mass * 9.81), 1)} cars. Drag and buoyancy stay the same.`,
+};
 
 /** How your driver compares with the eco driver on the avenue. */
 export function raceSummary(you, eco) {
@@ -163,9 +217,24 @@ export const MISSIONS = [
     why: 'The best acceleration there is friction × gravity × the share of weight on the driven wheels. A bigger engine wouldn’t help.',
   },
   {
-    id: 'saver', goal: 'Get 22 km/L at 80 km/h on a flat road',
+    id: 'saver', goal: 'Get 30 km/L at 80 km/h on a flat road',
     hint: 'One change isn’t enough. Attack the air and the tires at the same time.',
     why: 'Fuel per kilometer is a force: every newton you remove saves the same fuel, whether it came from the air or the tires.',
+  },
+  {
+    id: 'window', goal: 'Open the windows, turn on the air conditioning and find the speed where both cost the same',
+    hint: 'The air conditioning takes about the same power at any speed. The wind at the windows doesn’t. Watch the list of what each change costs.',
+    why: 'In town, open windows are cheaper. On the highway, close them and turn on the air conditioning.',
+  },
+  {
+    id: 'ceiling', goal: 'Press the car down with more than its own weight',
+    hint: 'Wings push harder the faster you go, and also the thicker the stuff you drive through.',
+    why: 'A car like that could drive on the ceiling. Formula 1 cars get there at about 180 km/h, on Earth and in plain air.',
+  },
+  {
+    id: 'sand', goal: 'Reach 60 km/h on flat sand',
+    hint: 'Hard tires cut into the sand and sink. What would spread the weight over more ground?',
+    why: 'Soft tires float better on sand. People who drive on dunes let air out on the way in and pump it back on the way out.',
   },
   {
     id: 'race', goal: 'On the avenue, use less fuel than the eco driver without leaving gear',

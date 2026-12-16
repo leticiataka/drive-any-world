@@ -1,19 +1,22 @@
 // The lab: settings, controls, gauges and the animation loop.
 import { WORLDS } from './worlds.js';
-import { DEFAULTS, FUEL, ENGINE, evaluate, speedAt, CAR } from './physics.js';
+import { CAR, DEFAULTS, ENGINE, EVERYDAY, FUEL, effects, evaluate, speedAt } from './physics.js';
 import { createScene } from './scene.js';
 import { createChart } from './chart.js';
 import { createRace, swatch } from './race.js';
 import { createMissions } from './missions.js';
+import { showReceipt } from './receipt.js';
+import { lookOf, placeOf } from './landscape.js';
 import { byId, isDark } from './theme.js';
-import { formula, gearName, newtons, num, situation } from './text.js';
+import { formula, gearName, newtons, notes, num, situation } from './text.js';
 
 const HORSEPOWER = 745.7; // W
 const REDLINE = speedAt(ENGINE.maxRpm, CAR.gears.length - 1); // m/s at top revs in the last gear
+const NO_TRUCK = 101; // the right end of the truck slider
 
 const s = { ...DEFAULTS }; // the car and the world
 const drive = { mode: 'hold', target: 100, pedal: 40, v: 100 / 3.6, braking: false, pace: 5 };
-const measured = { sprint: 0, sprintWorld: '', stop: 0, stopFrom: 0, stopWorld: '' };
+const measured = { sprint: 0, sprintWorld: '', sprintPlace: '', stop: 0, stopFrom: 0, stopPlace: '' };
 let sprintClock = null, stopping = null; // running stopwatch and tape measure
 let chosen = 'drag', now = null;
 
@@ -56,6 +59,7 @@ function stopwatch(h) {
     else if (drive.v * 3.6 >= 100) {
       measured.sprint = sprintClock;
       measured.sprintWorld = s.world;
+      measured.sprintPlace = placeOf(s);
       sprintClock = null;
     }
   }
@@ -65,13 +69,13 @@ function stopwatch(h) {
   if (drive.v < 0.05) {
     measured.stop = stopping.distance;
     measured.stopFrom = stopping.from * 3.6;
-    measured.stopWorld = s.world;
+    measured.stopPlace = placeOf(s);
     stopping = null;
   } else if (!drive.braking) stopping = null;
 }
 
 /* ---------- gauges ---------- */
-const set = (id, text) => {
+const set = (id, text) => { // touch the page only when something changed
   const el = byId(id);
   if (el.textContent !== text) el.textContent = text;
 };
@@ -110,10 +114,14 @@ function gauges() {
   energy(world);
   set('measured',
     [
-      measured.sprint && `0 to 100 km/h: ${num(measured.sprint, 1)} s ${WORLDS[measured.sprintWorld].place}.`,
-      measured.stop && `Braked from ${num(measured.stopFrom)} km/h to a stop in ${num(measured.stop)} m ${WORLDS[measured.stopWorld].place}.`,
+      measured.sprint && `0 to 100 km/h: ${num(measured.sprint, 1)} s ${measured.sprintPlace}.`,
+      measured.stop && `Braked from ${num(measured.stopFrom)} km/h to a stop in ${num(measured.stop)} m ${measured.stopPlace}.`,
     ].filter(Boolean).join(' ') || 'Use the pedal: the page times 0 to 100 and measures how far you take to stop.');
-  checkMissions(kmh, kmPerL);
+  set('readout', !now.possible ? 'Impossible' : kmPerL ? `${num(kmPerL, 1)} km/L` : `${num(kmh)} km/h`);
+  for (const id in notes) set(`note-${id}`, notes[id](s, drive.v, f));
+  const costs = effects(kmh, s);
+  showReceipt(costs, now, kmh, s);
+  checkMissions(kmh, kmPerL, costs);
 }
 
 function energy(world) {
@@ -124,7 +132,8 @@ function energy(world) {
     const share = (force) => Math.min(Math.max(0, force) * drive.v, wheels);
     parts = [
       ['Engine heat', fuel - engine.power - engine.losses, 'heat'],
-      ['Engine friction', engine.losses, 'friction'],
+      ['Engine friction', engine.losses - (s.airCon ? EVERYDAY.airCon : 0), 'friction'],
+      ['Air conditioning', s.airCon ? EVERYDAY.airCon : 0, 'cooling'],
       ['Gearbox', Math.max(0, engine.power - wheels), 'gearbox'],
       [world.fluid, share(f.drag), 'drag'],
       ['Tires', share(f.rolling), 'rolling'],
@@ -142,14 +151,19 @@ function energy(world) {
     : `<span>${now.possible ? 'No fuel is burning right now.' : 'The car can’t reach this speed.'}</span>`;
 }
 
-function checkMissions(kmh, kmPerL) {
+function checkMissions(kmh, kmPerL, { changes }) {
   const { f } = now;
   const holding = drive.mode === 'hold' && Math.abs(kmh - drive.target) < 0.05;
+  const there = now.possible && (holding || drive.mode === 'pedal');
   const plain = s.world === 'road' && s.slope === 0 && s.headwind === 0 && now.possible;
-  if (s.world === 'water' && now.possible && kmh >= 14 && (holding || drive.mode === 'pedal')) missions.complete('water');
+  const price = (key) => changes.find((change) => change.key === key)?.share;
+  if (s.world === 'water' && there && kmh >= 14) missions.complete('water');
   if (plain && holding && f.rolling > 0 && Math.abs(f.drag / f.rolling - 1) < 0.03) missions.complete('tie');
   if (measured.sprintWorld === 'moon' && measured.sprint > 0 && measured.sprint < 25) missions.complete('moon');
-  if (plain && holding && kmh >= 79.9 && kmPerL >= 22) missions.complete('saver');
+  if (plain && holding && kmh >= 79.9 && kmPerL >= 29.95) missions.complete('saver');
+  if (holding && price('windows') > 0.001 && Math.abs(price('windows') - price('airCon')) < 0.0025) missions.complete('window');
+  if (there && f.netWeight > 0 && f.downforce > f.netWeight) missions.complete('ceiling');
+  if (s.world === 'road' && s.ground === 'sand' && s.slope >= 0 && there && kmh >= 60) missions.complete('sand');
 }
 
 /* ---------- controls ---------- */
@@ -175,9 +189,8 @@ function syncSliders() {
   const wind = byId('in-headwind');
   [wind.min, wind.max, wind.step] = world.liquid ? [-10, 10, 1] : [-80, 120, 5];
   wind.value = s.headwind;
-  byId('in-slope').value = s.slope;
-  byId('in-mass').value = s.mass;
-  byId('in-tirePsi').value = s.tirePsi;
+  for (const key of ['slope', 'mass', 'tirePsi', 'altitude', 'depth']) byId(`in-${key}`).value = s[key];
+  byId('in-truck').value = s.truck || NO_TRUCK;
 }
 
 /** Redo everything that depends on a setting: labels, colors and the chart's curves. */
@@ -191,15 +204,18 @@ function refresh() {
   byId('out-headwind').textContent = s.headwind ? `${num(s.headwind)} km/h${s.headwind < 0 ? ' (behind you)' : ''}` : 'none';
   byId('out-mass').textContent = `${num(s.mass)} kg`;
   byId('out-tirePsi').textContent = `${s.tirePsi} psi`;
+  byId('out-truck').textContent = s.truck ? `${s.truck} m` : 'none';
+  byId('out-altitude').textContent = s.altitude ? `${num(s.altitude)} m` : 'sea level';
+  byId('out-depth').textContent = `${s.depth} m`;
   byId('pedal-only').hidden = hold;
-  byId('sealed').hidden = !world.liquid;
+  for (const el of document.querySelectorAll('[data-only]')) el.hidden = el.dataset.only === 'road' ? s.world !== 'road' : !world.liquid;
   byId('chart-legend').innerHTML =
     swatch('ink', '', 'Everything against the car') + swatch('drag', '', world.fluid) +
     swatch('rolling', '10 4', 'Tires and slope') + swatch('traction', '2 3', 'Most the car can push');
   const page = document.documentElement.style;
   page.setProperty('--band-light', world.band[0]);
   page.setProperty('--band-dark', world.band[1]);
-  byId('title').style.color = world.night && isDark() ? world.night.title : world.title;
+  byId('title').style.color = lookOf(s).title;
   chart.update(s);
 }
 
@@ -222,22 +238,21 @@ choose('mode', (mode) => {
   stopping = null;
   syncSliders();
 });
-choose('shape', (shape) => (s.shape = shape));
-choose('allWheel', (value) => (s.allWheel = value === 'true'));
+for (const key of ['shape', 'roof', 'wing', 'ground']) choose(key, (value) => (s[key] = value));
+for (const key of ['allWheel', 'sealed', 'windows', 'airCon']) choose(key, (value) => (s[key] = value === 'true'));
 choose('gear', (value) => (s.gear = +value));
-choose('sealed', (value) => (s.sealed = value === 'true'));
 byId('in-main').addEventListener('input', (e) => {
   drive[drive.mode === 'hold' ? 'target' : 'pedal'] = +e.target.value;
   refresh();
 });
-for (const key of ['slope', 'headwind', 'mass', 'tirePsi'])
+for (const key of ['slope', 'headwind', 'mass', 'tirePsi', 'truck', 'altitude', 'depth'])
   byId(`in-${key}`).addEventListener('input', (e) => {
-    s[key] = +e.target.value;
+    s[key] = key === 'truck' && +e.target.value === NO_TRUCK ? 0 : +e.target.value;
     refresh();
   });
 byId('standard').addEventListener('click', () => {
   Object.assign(s, DEFAULTS, { world: s.world });
-  for (const key of ['shape', 'allWheel', 'gear', 'sealed']) press(key, s[key]);
+  for (const key of ['shape', 'allWheel', 'gear', 'sealed', 'windows', 'airCon', 'roof', 'wing', 'ground']) press(key, s[key]);
   syncSliders();
   refresh();
 });

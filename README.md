@@ -4,16 +4,22 @@ One car, six worlds. Change the speed, wind, slope, tires or planet and watch ev
 
 **[Open the simulator](https://leticiataka.github.io/drive-any-world/)** · runs in the browser, nothing to install
 
-![A car on the road with arrows for traction, air drag, tires and weight](assets/preview.png)
+![A car with a cargo box on the roof and open windows, driving behind a truck, with an arrow for every force](assets/preview.png)
 
 ## What you can do
 
 - **Drive in six worlds:** road, underwater, honey, Moon, Mars and Venus, all with the same car.
+- **Try everyday choices:** open the windows, turn on the air conditioning, strap a Christmas tree to the roof, follow a truck, drive on ice or sand. A receipt shows what each one costs in fuel.
 - **Open the math:** tap any force to see its formula with the numbers of that very moment.
-- **Solve five missions**, such as going from 0 to 100 km/h on the Moon in under 25 seconds.
+- **Solve eight missions**, such as reaching 100 km/h on the Moon in under 25 seconds or building a car that could drive on the ceiling.
 - **Race five drivers** down the same avenue, from the lead foot to the eco driver, and build your own.
 
-Some results are surprising. Underwater, a heavier car is *faster*, because the water lifts a third of its weight and the tires need something to press on. On the Moon, with no air at all, reaching 100 km/h takes three times longer than on the road.
+Some results are surprising:
+
+- Underwater, a heavier car is *faster*, because the water holds up a third of it and the tires need something to press on.
+- On the Moon, with no air at all, reaching 100 km/h takes three times longer than on the road.
+- Open windows burn less than the air conditioning up to about 100 km/h, and more after that.
+- A hatchback with Formula 1 wings could drive upside down on Venus at 24 km/h.
 
 ## The physics
 
@@ -23,11 +29,11 @@ Along the road, Newton's second law adds up four forces:
 inertia · acceleration = traction − ½·ρ·CdA·v² − Crr·N − W·sin(slope)
 ```
 
-- **Grip** caps traction at friction × the weight on the driven wheels, so the tires can slip.
+- **Grip** caps traction at friction × the load on the driven wheels, so the tires can slip. Wings add to that load.
 - **Liquids** add buoyancy, the mass of the fluid the car drags along and, in honey, viscosity.
-- **Fuel** follows a Willans line: the engine pays for useful work, its own friction and the air it pumps, at 36% indicated efficiency.
+- **Fuel** follows a Willans line: the engine pays for useful work, its own friction and the air it pumps.
 
-The page lists what the model simplifies. The engine is generic and slightly pessimistic, and calibrating it against measured cars is the next step.
+The engine gives a real 1.6-liter car its measured economy on the US highway test, within 1%. See [how it was calibrated](docs/calibration.md) and [where the everyday numbers come from](docs/everyday-numbers.md). The page lists what the model simplifies.
 
 ## Run it on your computer
 
@@ -42,8 +48,9 @@ There is no build step: plain HTML, CSS and JavaScript modules.
 |---|---|
 | `js/physics.js` | forces, engine, gearbox and one instant of driving, with no page code |
 | `js/trip.js` | the avenue and its five drivers |
-| `js/worlds.js` | density, gravity and colors of each world |
-| `js/scene.js`, `js/chart.js`, `js/race.js` | the drawings |
+| `js/worlds.js` | density, gravity and colors of each world and surface |
+| `js/scene.js` | the picture on top, made from `landscape.js`, `car.js` and `shapes.js` |
+| `js/chart.js`, `js/race.js`, `js/receipt.js` | the chart, the race and the fuel receipt |
 | `js/main.js` | settings, gauges and the animation loop |
 | `js/text.js` | every sentence the page builds |
 | `test/` | the physics checks |
