@@ -3,7 +3,9 @@ import { AVENUE, DRIVERS, driveAvenue } from './trip.js';
 import { SHAPES, trace } from './shapes.js';
 import { WORLDS } from './worlds.js';
 import { FONT, byId, colors, fit, isDark, still } from './theme.js';
-import { minutes, num, raceSummary } from './text.js';
+import { num } from './num.js';
+import { minutes, raceSummary } from './text.js';
+import { distance, economy, speed, volume } from './units.js';
 
 // phase: [dash, width, name, color]
 const PHASES = {
@@ -24,7 +26,7 @@ export function createRace({ world, onBeatEco }) {
   let results = [], clock = 0, longest = 1, pace = 12, playing = false, visible = false;
 
   lanes.innerHTML = DRIVERS.map(
-    (d, i) => `<div class="lane"><div><b>${d.name}</b><small id="about-${i}">${d.about || ''}</small></div>
+    (d, i) => `<div class="lane"><div><b>${d.name}</b><small id="about-${i}"></small></div>
       <div class="strip"><canvas id="strip-${i}" role="img" aria-label="${d.name}: speed along the avenue">${d.name}</canvas></div>
       <div class="result"><b id="fuel-${i}"></b><div class="bar" id="bar-${i}"></div><small id="detail-${i}"></small></div></div>`,
   ).join('');
@@ -38,19 +40,20 @@ export function createRace({ world, onBeatEco }) {
     longest = Math.max(...results.map((r) => r.time));
     const most = Math.max(...results.map((r) => r.mL));
     results.forEach((r, i) => {
-      byId(`fuel-${i}`).textContent = `${num(r.mL)} mL`;
-      byId(`detail-${i}`).textContent = `${num(AVENUE.length / r.mL, 1)} km/L, ${minutes(r.time)}`;
+      byId(`fuel-${i}`).textContent = volume(r.mL);
+      byId(`detail-${i}`).textContent = `${economy(AVENUE.length / r.mL)}, ${minutes(r.time)}`;
       const part = (mL) => `${((mL / most) * 100).toFixed(1)}%`;
       byId(`bar-${i}`).innerHTML =
         `<span style="width:${part(r.brakeMl)};background:var(--drag)"></span><span style="width:${part(r.mL - r.brakeMl)};background:var(--${DRIVERS[i].you ? 'car' : 'heat'})"></span>`;
     });
+    DRIVERS.forEach((d, i) => d.about && (byId(`about-${i}`).textContent = d.about({ distance, speed })));
     byId('about-0').textContent =
-      `${Math.round(you.pedal * 100)}% pedal, shifts at ${num(you.shiftRpm)} rpm, ${you.liftOff ? `lifts off ${you.liftOff} m early` : 'never lifts off early'}`;
+      `${Math.round(you.pedal * 100)}% pedal, shifts at ${num(you.shiftRpm)} rpm, ${you.liftOff ? `lifts off ${distance(you.liftOff)} early` : 'never lifts off early'}`;
     byId('race-message').textContent = raceSummary(results[0], results[1]);
     byId('out-pedal').textContent = `${Math.round(you.pedal * 100)}%`;
     byId('out-shiftRpm').textContent = `${num(you.shiftRpm)} rpm`;
-    byId('out-cruise').textContent = `${you.cruise} km/h`;
-    byId('out-liftOff').textContent = you.liftOff ? `${you.liftOff} m` : 'not at all';
+    byId('out-cruise').textContent = speed(you.cruise);
+    byId('out-liftOff').textContent = you.liftOff ? distance(you.liftOff) : 'not at all';
     if (results[0].mL < results[1].mL * 0.99 && you.coast === 'gear') onBeatEco();
   }
 
@@ -125,7 +128,7 @@ export function createRace({ world, onBeatEco }) {
     c.arc(46, -12, 15, 0, 7);
     c.fill();
     c.restore();
-    const text = `${num(mL)} mL`;
+    const text = volume(mL);
     const width = c.measureText(text).width;
     const left = Math.max(2, Math.min(w - width - 2, x - width / 2));
     c.fillStyle = paper;
@@ -203,5 +206,5 @@ export function createRace({ world, onBeatEco }) {
     },
     { threshold: 0.2 },
   ).observe(lanes);
-  return { tick, draw };
+  return { tick, draw, changed };
 }

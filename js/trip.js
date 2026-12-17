@@ -102,12 +102,12 @@ export function driveAvenue(driver, dt = 0.05) {
 
 export const DRIVERS = [
   { name: 'Your way', you: true, driver: { pedal: 0.5, shiftRpm: 3000, cruise: 60, liftOff: 75, brake: 2.5, coast: 'gear' } },
-  { name: 'Eco driver', about: '80% pedal, shifts at 2,000 rpm, lifts off 300 m early',
+  { name: 'Eco driver', about: ({ distance }) => `80% pedal, shifts at 2,000 rpm, lifts off ${distance(300)} early`,
     driver: { pedal: 0.8, shiftRpm: 2000, cruise: 60, liftOff: 300, brake: 1.5, coast: 'gear' } },
-  { name: 'Pulse and glide', about: 'Up to 60, engine off, then glides as far as it can',
+  { name: 'Pulse and glide', about: ({ speed }) => `Up to ${speed(60)}, engine off, then glides as far as it can`,
     driver: { pedal: 0.8, shiftRpm: 2000, cruise: 60, glideTo: 40, liftOff: 400, brake: 1.5, coast: 'off' } },
-  { name: 'Lead foot', about: 'Pedal to the floor, stretches every gear, brakes late',
+  { name: 'Lead foot', about: () => 'Pedal to the floor, stretches every gear, brakes late',
     driver: { pedal: 1, shiftRpm: 5500, cruise: 60, liftOff: 0, brake: 4.5, coast: 'gear' } },
-  { name: 'Feather foot', about: '25% pedal, shifts at 3,000 rpm, never lifts off early',
+  { name: 'Feather foot', about: () => '25% pedal, shifts at 3,000 rpm, never lifts off early',
     driver: { pedal: 0.25, shiftRpm: 3000, cruise: 60, liftOff: 0, brake: 2, coast: 'gear' } },
 ];

@@ -10,6 +10,7 @@ One car, six worlds. Change the speed, wind, slope, tires or planet and watch ev
 
 - **Drive in six worlds:** road, underwater, honey, Moon, Mars and Venus, all with the same car.
 - **Try everyday choices:** open the windows, turn on the air conditioning, strap a Christmas tree to the roof, follow a truck, drive on ice or sand. A receipt shows what each one costs in fuel.
+- **Switch units:** kilometers and liters, or miles and gallons.
 - **Open the math:** tap any force to see its formula with the numbers of that very moment.
 - **Solve eight missions**, such as reaching 100 km/h on the Moon in under 25 seconds or building a car that could drive on the ceiling.
 - **Race five drivers** down the same avenue, from the lead foot to the eco driver, and build your own.
@@ -52,7 +53,7 @@ There is no build step: plain HTML, CSS and JavaScript modules.
 | `js/scene.js` | the picture on top, made from `landscape.js`, `car.js` and `shapes.js` |
 | `js/chart.js`, `js/race.js`, `js/receipt.js` | the chart, the race and the fuel receipt |
 | `js/main.js` | settings, gauges and the animation loop |
-| `js/text.js` | every sentence the page builds |
+| `js/text.js`, `js/units.js` | every sentence the page builds, in metric or US units |
 | `test/` | the physics checks |
 
 ## Sources

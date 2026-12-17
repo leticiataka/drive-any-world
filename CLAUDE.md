@@ -9,7 +9,7 @@ Antes de qualquer tarefa, leia `docs/PROJETO.md` (o que é e o que foi decidido)
 
 ## Regras do projeto
 
-- Textos da página em inglês americano (tires, liter, math), no sistema métrico. Conversa com o usuário e arquivos de `docs/` do projeto em português.
+- Textos da página em inglês americano (tires, liter, math). A conta é sempre no sistema métrico; todo valor mostrado em km, litro, metro ou quilo passa por `js/units.js`, por causa do botão de milhas e galões. Texto fixo do HTML usa o atributo `data-us`. Conversa com o usuário e arquivos de `docs/` do projeto em português.
 - Sem etapa de build e sem dependências: HTML, CSS e módulos JavaScript puros. O GitHub Pages serve a pasta como ela está.
 - `js/physics.js` não conhece a página. Números da física ficam lá, frases em `js/text.js`, cores em `js/worlds.js` e `css/style.css`.
 - Todo número novo da física precisa de fonte em `docs/everyday-numbers.md` ou `docs/calibration.md`, e de um teste que o compare com o que foi medido. Estimativa é permitida, desde que esteja escrita como estimativa.

@@ -1,5 +1,5 @@
-// Five goals the page checks by itself. Progress stays in this browser only.
-import { MISSIONS } from './text.js';
+// Goals the page checks by itself. Progress stays in this browser only.
+import { missions } from './text.js';
 import { byId } from './theme.js';
 
 const KEY = 'drive-any-world-missions';
@@ -22,9 +22,10 @@ export function createMissions({ onReset }) {
     } catch {}
   }
   function render() {
+    const all = missions();
     byId('reset-missions').hidden = !done.length;
-    byId('score').textContent = `${MISSIONS.filter((m) => done.includes(m.id)).length} of ${MISSIONS.length}`;
-    byId('mission-list').innerHTML = MISSIONS.map((m) =>
+    byId('score').textContent = `${all.filter((m) => done.includes(m.id)).length} of ${all.length}`;
+    byId('mission-list').innerHTML = all.map((m) =>
       done.includes(m.id)
         ? `<li class="done"><b>${m.goal}</b><p>Done</p><small>${m.why}</small></li>`
         : `<li><b>${m.goal}</b><details><summary>Hint</summary>${m.hint}</details></li>`,
@@ -36,7 +37,7 @@ export function createMissions({ onReset }) {
     save();
     render();
     const toast = byId('toast');
-    toast.textContent = `Mission complete: ${MISSIONS.find((m) => m.id === id).goal}`;
+    toast.textContent = `Mission complete: ${missions().find((m) => m.id === id).goal}`;
     toast.classList.add('on');
     clearTimeout(timer);
     timer = setTimeout(() => toast.classList.remove('on'), 4200);
@@ -48,5 +49,5 @@ export function createMissions({ onReset }) {
     onReset();
   });
   render();
-  return { complete };
+  return { complete, render };
 }

@@ -2,7 +2,9 @@
 import { WORLDS } from './worlds.js';
 import { forces, maxPush, topSpeed } from './physics.js';
 import { FONT, colors, fit, isDark } from './theme.js';
-import { newtons, num } from './text.js';
+import { num } from './num.js';
+import { newtons } from './text.js';
+import { speed, speedUnit, speedValue } from './units.js';
 
 const LEFT = 58, RIGHT = 16, TOP = 14, BOTTOM = 32, POINTS = 160;
 
@@ -49,11 +51,12 @@ export function createChart(canvas, onPick) {
       c.fillStyle = color.soft;
       c.fillText(num(force) + (i === 4 ? ' N' : ''), LEFT - 8, Y(force) + 1);
     }
-    const tick = data.max > 100 ? 50 : data.max > 50 ? 20 : 10;
-    for (let kmh = 0; kmh <= data.max; kmh += tick) {
-      const last = kmh + tick > data.max;
+    const most = speedValue(data.max); // the axis has round numbers in the unit on screen
+    const tick = [5, 10, 20, 25, 50].find((step) => most / step <= 5);
+    for (let value = 0; value <= most; value += tick) {
+      const x = X((value * data.max) / most), last = value + tick > most;
       c.textAlign = last ? 'right' : 'center';
-      c.fillText(num(kmh) + (last ? ' km/h' : ''), last ? Math.min(X(kmh) + 44, w - 2) : X(kmh), h - 12);
+      c.fillText(num(value) + (last ? ` ${speedUnit()}` : ''), last ? Math.min(x + 44, w - 2) : x, h - 12);
     }
 
     c.save();
@@ -93,7 +96,7 @@ export function createChart(canvas, onPick) {
       c.beginPath();
       c.arc(x, y, 7, 0, 7);
       c.stroke();
-      const text = `top speed: ${num(data.top.kmh, digits)} km/h`;
+      const text = `top speed: ${speed(data.top.kmh, digits)}`;
       const width = c.measureText(text).width;
       const left = x > w - 190 ? x - 14 - width : x + 16;
       const ty = Math.max(TOP + 10, y - 24);
@@ -108,7 +111,7 @@ export function createChart(canvas, onPick) {
     if (hover !== null) {
       const p = data.points[Math.round((speedAtPixel(hover, w) / data.max) * POINTS)];
       const lines = [
-        `${num(p.kmh, digits)} km/h`, `${data.fluid}: ${newtons(p.drag)}`, `Tires and slope: ${newtons(p.ground)}`,
+        speed(p.kmh, digits), `${data.fluid}: ${newtons(p.drag)}`, `Tires and slope: ${newtons(p.ground)}`,
         `Total: ${newtons(p.total)}`, `Most the car can push: ${newtons(p.able)}`,
       ];
       const width = Math.max(...lines.map((l) => c.measureText(l).width)) + 20;

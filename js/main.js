@@ -8,7 +8,9 @@ import { createMissions } from './missions.js';
 import { showReceipt } from './receipt.js';
 import { lookOf, placeOf } from './landscape.js';
 import { byId, isDark } from './theme.js';
-import { formula, gearName, newtons, notes, num, situation } from './text.js';
+import { num } from './num.js';
+import { formula, gearName, goals, newtons, notes, situation } from './text.js';
+import { consumption, distance, economy, isUS, mass, perHour, speed, useUS } from './units.js';
 
 const HORSEPOWER = 745.7; // W
 const REDLINE = speedAt(ENGINE.maxRpm, CAR.gears.length - 1); // m/s at top revs in the last gear
@@ -85,7 +87,7 @@ function gauges() {
   const world = WORLDS[s.world];
   const kmh = drive.v * 3.6;
   set('status', situation(now, drive.pedal));
-  set('speed', `${num(kmh, world.max < 100 ? 1 : 0)} km/h`);
+  set('speed', speed(kmh, world.max < 100 ? 1 : 0));
   set('speed-note', engine ? `${gearName(engine.gear)}, ${num(Math.round(engine.rpm / 50) * 50)} rpm` : `${num(drive.v, 1)} m/s`);
   const against = f.drag + f.rolling + Math.max(0, f.slope);
   set('against', newtons(f.total));
@@ -94,9 +96,9 @@ function gauges() {
   set('power', `${num(watts / HORSEPOWER, watts < 100 * HORSEPOWER ? 1 : 0)} hp`);
   set('power-note', `${num(watts / 1000, 1)} kW${now.possible ? '' : ' needed'}`);
   const kmPerL = engine && kmh >= 3 && now.possible ? (drive.v * FUEL.energy) / now.fuel / 1000 : null;
-  set('economy', !now.possible ? 'impossible' : kmPerL ? `${num(kmPerL, 1)} km/L` : now.fuelCut ? 'zero' : '–');
-  set('economy-note', !now.possible ? 'for this car' : kmPerL ? `${num(100 / kmPerL, kmPerL < 5 ? 0 : 1)} L/100 km`
-    : now.fuelCut ? 'fuel cut off' : engine ? `${num((now.fuel / FUEL.energy) * 3600, 1)} L per hour` : 'stopped');
+  set('economy', !now.possible ? 'impossible' : kmPerL ? economy(kmPerL) : now.fuelCut ? 'zero' : '–');
+  set('economy-note', !now.possible ? 'for this car' : kmPerL ? consumption(100 / kmPerL, kmPerL < 5 ? 0 : 1)
+    : now.fuelCut ? 'fuel cut off' : engine ? perHour((now.fuel / FUEL.energy) * 3600) : 'stopped');
 
   const labels = {
     traction: `Traction ${newtons(now.push)}`, drag: `${world.fluid} ${newtons(f.drag)}`, rolling: `Tires ${newtons(f.rolling)}`,
@@ -114,10 +116,10 @@ function gauges() {
   energy(world);
   set('measured',
     [
-      measured.sprint && `0 to 100 km/h: ${num(measured.sprint, 1)} s ${measured.sprintPlace}.`,
-      measured.stop && `Braked from ${num(measured.stopFrom)} km/h to a stop in ${num(measured.stop)} m ${measured.stopPlace}.`,
-    ].filter(Boolean).join(' ') || 'Use the pedal: the page times 0 to 100 and measures how far you take to stop.');
-  set('readout', !now.possible ? 'Impossible' : kmPerL ? `${num(kmPerL, 1)} km/L` : `${num(kmh)} km/h`);
+      measured.sprint && `0 to ${speed(100)}: ${num(measured.sprint, 1)} s ${measured.sprintPlace}.`,
+      measured.stop && `Braked from ${speed(measured.stopFrom)} to a stop in ${distance(measured.stop)} ${measured.stopPlace}.`,
+    ].filter(Boolean).join(' ') || `Use the pedal: the page times 0 to ${speed(100)} and measures how far you take to stop.`);
+  set('readout', !now.possible ? 'Impossible' : kmPerL ? economy(kmPerL) : speed(kmh));
   for (const id in notes) set(`note-${id}`, notes[id](s, drive.v, f));
   const costs = effects(kmh, s);
   showReceipt(costs, now, kmh, s);
@@ -157,13 +159,13 @@ function checkMissions(kmh, kmPerL, { changes }) {
   const there = now.possible && (holding || drive.mode === 'pedal');
   const plain = s.world === 'road' && s.slope === 0 && s.headwind === 0 && now.possible;
   const price = (key) => changes.find((change) => change.key === key)?.share;
-  if (s.world === 'water' && there && kmh >= 14) missions.complete('water');
+  if (s.world === 'water' && there && kmh >= goals.water) missions.complete('water');
   if (plain && holding && f.rolling > 0 && Math.abs(f.drag / f.rolling - 1) < 0.03) missions.complete('tie');
   if (measured.sprintWorld === 'moon' && measured.sprint > 0 && measured.sprint < 25) missions.complete('moon');
-  if (plain && holding && kmh >= 79.9 && kmPerL >= 29.95) missions.complete('saver');
+  if (plain && holding && kmh >= goals.saverSpeed - 0.1 && kmPerL >= goals.saver() - 0.05) missions.complete('saver');
   if (holding && price('windows') > 0.001 && Math.abs(price('windows') - price('airCon')) < 0.0025) missions.complete('window');
   if (there && f.netWeight > 0 && f.downforce > f.netWeight) missions.complete('ceiling');
-  if (s.world === 'road' && s.ground === 'sand' && s.slope >= 0 && there && kmh >= 60) missions.complete('sand');
+  if (s.world === 'road' && s.ground === 'sand' && s.slope >= 0 && there && kmh >= goals.sand) missions.complete('sand');
 }
 
 /* ---------- controls ---------- */
@@ -198,15 +200,15 @@ function refresh() {
   const world = WORLDS[s.world];
   const hold = drive.mode === 'hold';
   byId('main-label').textContent = hold ? 'Speed' : 'Pedal';
-  byId('out-main').textContent = hold ? `${num(drive.target, drive.target % 1 ? 1 : 0)} km/h` : `${drive.pedal}%`;
+  byId('out-main').textContent = hold ? speed(drive.target, (isUS() ? world.max < 100 : drive.target % 1) ? 1 : 0) : `${drive.pedal}%`;
   byId('out-slope').textContent = s.slope ? `${s.slope}%` : 'flat';
   byId('wind-label').textContent = world.liquid ? 'Current against you' : 'Headwind';
-  byId('out-headwind').textContent = s.headwind ? `${num(s.headwind)} km/h${s.headwind < 0 ? ' (behind you)' : ''}` : 'none';
-  byId('out-mass').textContent = `${num(s.mass)} kg`;
+  byId('out-headwind').textContent = s.headwind ? `${speed(s.headwind)}${s.headwind < 0 ? ' (behind you)' : ''}` : 'none';
+  byId('out-mass').textContent = mass(s.mass);
   byId('out-tirePsi').textContent = `${s.tirePsi} psi`;
-  byId('out-truck').textContent = s.truck ? `${s.truck} m` : 'none';
-  byId('out-altitude').textContent = s.altitude ? `${num(s.altitude)} m` : 'sea level';
-  byId('out-depth').textContent = `${s.depth} m`;
+  byId('out-truck').textContent = s.truck ? distance(s.truck) : 'none';
+  byId('out-altitude').textContent = s.altitude ? distance(s.altitude) : 'sea level';
+  byId('out-depth').textContent = distance(s.depth);
   byId('pedal-only').hidden = hold;
   for (const el of document.querySelectorAll('[data-only]')) el.hidden = el.dataset.only === 'road' ? s.world !== 'road' : !world.liquid;
   byId('chart-legend').innerHTML =
@@ -230,6 +232,19 @@ choose('worlds', (id) => {
   sprintClock = drive.mode === 'pedal' ? 0 : null;
   stopping = null;
   syncSliders();
+});
+/** Fixed text in index.html that has a US version. */
+function swapUnits() {
+  for (const el of document.querySelectorAll('[data-us]')) {
+    el.dataset.metric ??= el.textContent;
+    el.textContent = isUS() ? el.dataset.us : el.dataset.metric;
+  }
+}
+choose('units', (value) => {
+  useUS(value === 'us');
+  swapUnits();
+  missions.render();
+  race.changed();
 });
 choose('mode', (mode) => {
   drive.mode = mode;
@@ -310,6 +325,8 @@ function frame(time) {
   race.tick(dt);
   requestAnimationFrame(frame);
 }
+press('units', isUS() ? 'us' : 'metric');
+swapUnits();
 syncSliders();
 refresh();
 advance(0);

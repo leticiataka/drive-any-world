@@ -1,6 +1,8 @@
 // The receipt: what each change from the standard car costs, or saves, in fuel.
-import { changeName, num } from './text.js';
+import { num } from './num.js';
+import { changeName } from './text.js';
 import { byId } from './theme.js';
+import { consumption, speed } from './units.js';
 
 const percent = (share) => {
   const value = share * 100;
@@ -14,19 +16,19 @@ const swap = (id, html) => {
 
 /** `result` comes from effects() in physics.js and `now` from evaluate(). */
 export function showReceipt({ now: liters, standard, changes }, now, kmh, s) {
-  byId('receipt-speed').textContent = `at ${num(kmh)} km/h`;
+  byId('receipt-speed').textContent = `at ${speed(kmh)}`;
   let total;
   if (kmh < 3) total = 'Get moving and the bill shows up here.';
   else if (!now.possible) total = 'The car can’t hold this speed, so there is nothing to compare.';
   else if (!liters) total = 'Rolling for free: no fuel to compare.';
   else if (!changes.length) total = 'This is the standard car. Change something and its price shows up here.';
-  else if (!standard) total = `${num(liters, 1)} L/100 km. The standard car can’t go this fast.`;
+  else if (!standard) total = `${consumption(liters)}. The standard car can’t go this fast.`;
   else {
     const ratio = liters / standard, extra = (ratio - 1) * 100;
     const verdict = Math.abs(extra) < 0.05 ? 'the same fuel'
       : ratio >= 2 ? `${num(ratio, 1)} times the fuel`
       : `${num(Math.abs(extra), 1)}% ${extra > 0 ? 'more' : 'less'} fuel`;
-    total = `${num(liters, 1)} L/100 km instead of ${num(standard, 1)}: ${verdict}.`;
+    total = `${consumption(liters)} instead of ${consumption(standard).split(' ')[0]}: ${verdict}.`;
   }
   byId('receipt-total').textContent = total;
 

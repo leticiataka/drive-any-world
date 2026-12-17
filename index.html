@@ -26,6 +26,10 @@
   <canvas id="scene" role="img" aria-label="A car seen from the side, with arrows for traction, drag, tires, slope and weight">A car with its forces drawn as arrows.</canvas>
   <div>
     <h1 id="title">Drive Any World</h1>
+    <div class="row" id="units" role="group" aria-label="Units">
+      <button type="button" data-value="metric" aria-pressed="true" aria-label="Kilometers and liters">km</button>
+      <button type="button" data-value="us" aria-pressed="false" aria-label="Miles and gallons">mi</button>
+    </div>
     <div class="row" id="worlds" role="group" aria-label="Choose a world">
       <button type="button" data-value="road" aria-pressed="true">Road</button>
       <button type="button" data-value="water" aria-pressed="false">Underwater</button>
@@ -135,7 +139,7 @@
   <div class="wrap split">
     <div>
       <h2>The math behind each force</h2>
-      <small class="lead">Tap a force to see its formula with the numbers of this very moment. One newton (N) is about the weight of a small apple.</small>
+      <small class="lead">Tap a force to see its formula with the numbers of this very moment. One newton (N) is about the weight of a small apple.<span data-us=" Formulas stay in meters, kilograms and seconds."></span></small>
       <div class="row" id="forces" role="group" aria-label="Forces"></div>
       <div id="formula"></div>
     </div>
@@ -159,7 +163,7 @@
 <section class="band tinted" id="race">
   <div class="wrap">
     <h2>Same street, five ways to drive</h2>
-    <small class="lead">A 2.4 km avenue: two red lights on the way and a stop at the end. Everyone drives the standard car. Build your own driver and try to use less fuel than the eco driver.</small>
+    <small class="lead">A <span data-us="1.5-mile">2.4 km</span> avenue: two red lights on the way and a stop at the end. Everyone drives the standard car. Build your own driver and try to use less fuel than the eco driver.</small>
     <div class="settings">
       <label><span>Pedal</span><output id="out-pedal"></output><input type="range" id="in-pedal" min="15" max="100" step="5" value="50"></label>
       <label><span>Shift up at</span><output id="out-shiftRpm"></output><input type="range" id="in-shiftRpm" min="1500" max="6000" step="250" value="3000"></label>
@@ -186,7 +190,7 @@
     <h2>What this model simplifies</h2>
     <ul>
       <li>It’s a generic car with a 1.6-liter engine, 94 hp and gasoline with 31 MJ per liter. The engine is set so that a real 1.6 gets its <a href="https://github.com/leticiataka/drive-any-world/blob/main/docs/calibration.md">measured economy on the US highway test</a>.</li>
-      <li>The engine is always warm and in its best gear. Real city driving uses more, and below 60 km/h the numbers here are a best case.</li>
+      <li>The engine is always warm and in its best gear. Real city driving uses more, and below <span data-us="37 mph">60 km/h</span> the numbers here are a best case.</li>
       <li>The engine runs in every world, even flooded or with no oxygen. That’s the fun of it.</li>
       <li>Windows, roof loads, wings, rain, sand and the rest come from <a href="https://github.com/leticiataka/drive-any-world/blob/main/docs/everyday-numbers.md">published tests</a>, simplified to one number each. Your car will differ.</li>
       <li>Outside the road, the ground is the same everywhere: friction 0.9 when dry, 0.6 in liquids. Real loose soil grips differently.</li>

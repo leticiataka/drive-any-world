@@ -79,6 +79,10 @@ input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius
 #top button { pointer-events: auto; border-color: transparent; background: rgba(255, 255, 255, 0.93); color: #17191c; }
 #top button[aria-pressed='true'] { background: #17191c; color: #fff; border-color: #fff; }
 #title { color: #0d2638; }
+#top #units { position: absolute; top: 18px; right: max(4vw, 16px); gap: 0; }
+#units button { min-height: 38px; padding: 2px 12px 0; }
+#units button:first-child { border-radius: 10px 0 0 10px; }
+#units button:last-child { border-radius: 0 10px 10px 0; }
 #readout { position: absolute; right: 10px; bottom: 10px; padding: 5px 11px 2px; border-radius: 7px; background: rgba(255, 255, 255, 0.93); color: #17191c; font-size: 17px; font-weight: 800; line-height: 1.25; }
 
 /* instrument panel */

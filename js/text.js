@@ -1,12 +1,9 @@
 // Every sentence the page builds while it runs. Fixed text lives in index.html.
 import { WORLDS } from './worlds.js';
 import { CAR, DEFAULTS } from './physics.js';
+import { num } from './num.js';
+import { distance, economy, isUS, mass, speed, volume } from './units.js';
 
-export const num = (x, digits = 0) =>
-  (Math.abs(x) < 0.5 / 10 ** digits ? 0 : x).toLocaleString('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
 export const newtons = (x) => `${num(x)} N`;
 export const minutes = (t) => {
   const s = Math.round(t);
@@ -153,17 +150,17 @@ export function changeName(key, s) {
   const heavier = s.mass - DEFAULTS.mass;
   const wind = WORLDS[s.world].liquid ? ['Current against you', 'Current behind you'] : ['Headwind', 'Tailwind'];
   return {
-    mass: `${num(Math.abs(heavier))} kg ${heavier > 0 ? 'heavier' : 'lighter'}`,
+    mass: `${mass(Math.abs(heavier))} ${heavier > 0 ? 'heavier' : 'lighter'}`,
     slope: `${s.slope < 0 ? 'Downhill' : 'Uphill'}, ${Math.abs(s.slope)}%`,
-    headwind: `${wind[s.headwind < 0 ? 1 : 0]}, ${num(Math.abs(s.headwind))} km/h`,
+    headwind: `${wind[s.headwind < 0 ? 1 : 0]}, ${speed(Math.abs(s.headwind))}`,
     tirePsi: `Tires at ${s.tirePsi} psi`,
     allWheel: 'All four wheels pull',
     gear: s.gear ? `Locked in ${gearName(s.gear - 1)}` : '',
     sealed: 'Sealed cabin',
     windows: 'Open windows',
     airCon: 'Air conditioning',
-    truck: `Truck ${s.truck} m ahead`,
-    altitude: `${num(s.altitude)} m above sea level`,
+    truck: `Truck ${distance(s.truck)} ahead`,
+    altitude: `${distance(s.altitude)} above sea level`,
   }[key];
 }
 
@@ -176,7 +173,7 @@ export const notes = {
     const safe = 2 * v; // two seconds
     return s.truck >= safe
       ? 'A safe distance: you would see the road and have time to brake.'
-      : `Only in a simulator! On a real road keep at least 2 seconds, ${num(safe)} m at this speed.`;
+      : `Only in a simulator! On a real road keep at least 2 seconds, ${distance(safe)} at this speed.`;
   },
   altitude: (s, v, f) => {
     if (!s.altitude) return 'Higher up, the air is thinner.';
@@ -197,12 +194,15 @@ export function raceSummary(you, eco) {
       ? `You use ${num(extra * 100)}% more fuel than the eco driver`
       : `You beat the eco driver by ${num(-extra * 100)}%`;
   const time = seconds === 0 ? ' in the same time.' : ` and arrive ${Math.abs(seconds)} s ${seconds < 0 ? 'earlier' : 'later'}.`;
-  return `${fuel}${time} The brakes threw away the equivalent of ${num(you.brakeMl)} mL.`;
+  return `${fuel}${time} The brakes threw away the equivalent of ${volume(you.brakeMl)}.`;
 }
 
-export const MISSIONS = [
+/** What the missions ask for, in the units of the physics. Round numbers for whoever is reading. */
+export const goals = { water: 14, sand: 60, saverSpeed: 80, saver: () => (isUS() ? 70 / 2.352145 : 30) };
+
+export const missions = () => [
   {
-    id: 'water', goal: 'Go faster than 14 km/h underwater',
+    id: 'water', goal: `Go faster than ${speed(goals.water, isUS() ? 1 : 0)} underwater`,
     hint: 'Down there the engine has power to spare. What’s missing is weight on the ground, because the water holds up a third of the car.',
     why: 'Mass presses the tires onto the ground, and shape cuts the drag. Either way works.',
   },
@@ -212,12 +212,12 @@ export const MISSIONS = [
     why: 'Below this speed, the tires decide how much fuel you use. Above it, the air does.',
   },
   {
-    id: 'moon', goal: 'Go from 0 to 100 km/h on the Moon in under 25 seconds',
+    id: 'moon', goal: `Go from 0 to ${speed(100)} on the Moon in under 25 seconds`,
     hint: 'With a sixth of the weight, the tires barely grip. How many wheels are pulling?',
     why: 'The best acceleration there is friction × gravity × the share of weight on the driven wheels. A bigger engine wouldn’t help.',
   },
   {
-    id: 'saver', goal: 'Get 30 km/L at 80 km/h on a flat road',
+    id: 'saver', goal: `Get ${economy(goals.saver(), 0)} at ${speed(goals.saverSpeed)} on a flat road`,
     hint: 'One change isn’t enough. Attack the air and the tires at the same time.',
     why: 'Fuel per kilometer is a force: every newton you remove saves the same fuel, whether it came from the air or the tires.',
   },
@@ -229,10 +229,10 @@ export const MISSIONS = [
   {
     id: 'ceiling', goal: 'Press the car down with more than its own weight',
     hint: 'Wings push harder the faster you go, and also the thicker the stuff you drive through.',
-    why: 'A car like that could drive on the ceiling. Formula 1 cars get there at about 180 km/h, on Earth and in plain air.',
+    why: `A car like that could drive on the ceiling. Formula 1 cars get there at about ${isUS() ? '110 mph' : '180 km/h'}, on Earth and in plain air.`,
   },
   {
-    id: 'sand', goal: 'Reach 60 km/h on flat sand',
+    id: 'sand', goal: `Reach ${speed(goals.sand)} on flat sand`,
     hint: 'Hard tires cut into the sand and sink. What would spread the weight over more ground?',
     why: 'Soft tires float better on sand. People who drive on dunes let air out on the way in and pump it back on the way out.',
   },

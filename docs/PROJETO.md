@@ -43,6 +43,8 @@ Curiosos em geral, quem está estudando física e crianças. O site é em inglê
 | Motor calibrado em um carro real | O primeiro motor gastava um terço a mais do que o medido | Consumo, missões e corrida |
 | Cada escolha do dia a dia é um número só, com fonte | Simples de entender, e dá para conferir com testes publicados | `docs/everyday-numbers.md` |
 | A cena fica à vista durante a rolagem | Sem isso, a pessoa muda um controle e não vê o efeito | `#top` no CSS |
+| Conta em métrico, com botão para milhas e galões | O site é em inglês e muita gente vai pensar em mph e mpg | `js/units.js` e todo texto com número |
+| Sem licença aberta no código | Escolha da dona do projeto: dá para ver, mas não para reutilizar | Repositório público |
 | Aviso no controle do caminhão | Crianças usam o site, e andar colado em caminhão mata | Texto do controle |
 
 ## Critérios de pronto da versão 1
@@ -50,4 +52,4 @@ Curiosos em geral, quem está estudando física e crianças. O site é em inglê
 - [x] `npm test` passa, com a física comparada a carros medidos.
 - [x] As oito missões têm solução conferida no navegador.
 - [x] Funciona em celular (360 px), computador e tema escuro, sem erro no console.
-- [ ] Está no ar em https://leticiataka.github.io/drive-any-world/.
+- [x] Está no ar em https://leticiataka.github.io/drive-any-world/ desde 17/12/2026.

@@ -4,7 +4,9 @@ import { SHAPES } from './shapes.js';
 import { LOAD_HEIGHT, OVERHANG, drawCar, drawTruck, truckAt } from './car.js';
 import { FULL, dot, lookOf, paintBackdrop, paintRoad, paintWeather, surfaceOf } from './landscape.js';
 import { FONT, LIGHT, fit, noise, still, wrap } from './theme.js';
-import { newtons, num } from './text.js';
+import { num } from './num.js';
+import { newtons } from './text.js';
+import { distance } from './units.js';
 
 const CASING = 'rgba(255,255,255,.95)'; // light outline so arrows read on any sky
 const INK = '#17191c';
@@ -166,7 +168,7 @@ export function createScene(canvas) {
     }
     if (truck) {
       const x = cx + truckAt(gap) * k;
-      tag(c, Math.min(x + 12, w - 130), ground - 108 * k, `Truck ${num(s.truck)} m ahead`, 1, w);
+      tag(c, Math.min(x + 12, w - 130), ground - 108 * k, `Truck ${distance(s.truck)} ahead`, 1, w);
     }
     if (w >= 600)
       for (const dir of [-1, 1]) { // labels never touch each other
@@ -176,7 +178,7 @@ export function createScene(canvas) {
           tag(c, t.x, below, t.text, dir, w);
         }
       }
-    rulers(c, h, range, longest, vertical);
+    rulers(c, w, h, range, longest, vertical);
   }
 
   return { draw };
@@ -258,11 +260,12 @@ function spray(c, k, shape, s, v, clock) {
   c.globalAlpha = 1;
 }
 
-function rulers(c, h, range, longest, vertical) {
+function rulers(c, w, h, range, longest, vertical) {
+  const small = w < 600; // leave room for the fuel economy in the other corner
   let value = 1;
-  for (const n of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5]) if ((n / range) * longest <= 80) value = n;
+  for (const n of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5]) if ((n / range) * longest <= (small ? 50 : 80)) value = n;
   const bar = (value / range) * longest;
-  const across = newtons(value), down = `${num(1e4)} N, vertical`;
+  const across = newtons(value), down = `${num(1e4)} N${small ? '' : ', vertical'}`;
   c.font = `600 12px ${FONT}`;
   const a = c.measureText(across).width, d = c.measureText(down).width, tall = 1e4 * vertical;
   c.fillStyle = 'rgba(255,255,255,.93)';
