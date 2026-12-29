@@ -1,50 +1,126 @@
 # Plano
 
-Só as próximas três etapas estão detalhadas. As outras ganham detalhe quando chegar a vez, porque o que se aprende no caminho muda o plano.
+**Ordem decidida em 29/12/2026: estrutura, visual, desafios, avenida, raio-X.** Só o que está na fila tem detalhe. O resto ganha detalhe quando chegar a vez, porque o que se aprende no caminho muda o plano.
 
-| | Etapa | Situação |
-|---|---|---|
-| **A. Simulação** | 1. Laboratório em inglês com seis mundos | no ar |
-| | 2. Escolhas do dia a dia, recibo, motor calibrado e botão de unidades | no ar |
-| **B. Motores** | 3. Motores a combustão, combustíveis e câmbios | **próxima** |
-| | 4. Carro elétrico | a fazer |
-| | 5. Híbridos | a fazer |
-| **C. Jogo** | 6. Planeta misterioso | a fazer |
-| | 7. O tanque: ir o mais longe possível com poucos litros | a fazer |
-| | 8. Ranking mundial | a fazer |
-| **D. Curvas** | 9. Curvas, aderência de lado e capotamento | a fazer |
+| | Etapa | Branch | Situação |
+|---|---|---|---|
+| **A. Simulação** | 1. Laboratório em inglês com seis mundos | | no ar |
+| | 2. Escolhas do dia a dia, recibo, motor calibrado e botão de unidades | | no ar |
+| **B. Motor novo** | 3A. Motor novo, combustíveis e câmbios | | no ar desde 29/12/2026 |
+| **C. Site por temas** | Estrutura: quatro lugares e cinco páginas | `estrutura` | **próxima** |
+| | Visual: três caminhos, um escolhido e aplicado | `estrutura` | a fazer |
+| | Desafios | `desafios` | a fazer |
+| | Avenida | `avenida` | a fazer |
+| | 3B. Raio-X do motor e painel de parâmetros | `raio-x` | a fazer |
+| | Juntar e revisar | `versao-2` | a fazer |
+| **D. Outros motores** | 4. Carro elétrico | | a fazer |
+| | 5. Híbridos | | a fazer |
+| **E. Jogo** | 6. Planeta misterioso | | a fazer |
+| | 7. O tanque: ir o mais longe possível com poucos litros | | a fazer |
+| | 8. Ranking mundial | | a fazer |
+| **F. Curvas** | 9. Curvas, aderência de lado e capotamento | | a fazer |
 
-## Etapa 3: motores a combustão, combustíveis e câmbios
+## Como as etapas do site por temas se encaixam
 
-**Objetivo.** A pessoa troca motor, combustível e câmbio e vê, no mesmo carro, o que muda no consumo, na arrancada e nas rotações.
+- A estrutura vem primeiro porque o raio-X criaria uma página no formato antigo. Depois dela, cada tema mexe só nos próprios arquivos.
+- Estrutura e visual são feitos na branch `estrutura`. Desafios, avenida e raio-X saem dela, cada um na sua branch.
+- Esses três registram o que fizeram em `docs/etapas/`, um arquivo por tema, para não conflitar neste plano nem no `PROGRESSO.md`. A junção atualiza os dois.
+- Tudo o que chega à `main` vai para o ar. Por isso a `main` só muda com o ok da dona do projeto.
 
-**Entrada.** `docs/pesquisa/motores-e-cambios.md`, com os valores prontos para o código. Os detalhes estão em `docs/pesquisa/notas/combustion_engines.md` e `transmissions.md`.
+## Etapa Estrutura: quatro lugares e cinco páginas
 
-**Entrega.**
-- Motores: 1.0, 1.6 (padrão), 2.0, 1.0 turbo e diesel 1.6.
-- Combustíveis: gasolina com 10% de etanol (padrão), gasolina brasileira, etanol e diesel.
-- Câmbios: manual (padrão), automático de 6 marchas, dupla embreagem e CVT.
-- Um controle de **marchas curtas ou longas**, separado do motor e do câmbio. Sem ele, o site daria ao turbo ou ao automático uma economia que vem só da rotação baixa.
-- Conta-giros e carga do motor à vista: são eles que explicam a diferença entre todos os tipos.
-- Curva de torque real em baixa rotação, pausa de 1,2 s por troca no manual e freio motor 10% mais forte.
-- Cada troca aparece no recibo.
+**Objetivo.** Separar o site por temas, só movendo o que já existe, sem novidades.
+
+**O desenho combinado.**
+
+| Lugar | Endereço | O que a pessoa faz | De onde vem |
+|---|---|---|---|
+| Lab | `#lab` | experimenta | cena, controles, "Under the hood", recibo, fórmulas e gráfico |
+| Challenges | `#challenges` | cumpre metas | as oito missões |
+| Street | `#street` | compara motoristas | a avenida com os faróis |
+| X-ray | `#xray` | abre o motor | etapa 3B; até lá, um aviso curto |
+
+- Os lugares ficam em uma barra: embaixo no celular, no topo no computador.
+- No Lab, a simulação fica em cima. Embaixo, cinco páginas que se arrastam para o lado: **Drive** (velocidade, pedal e marcha), **World** (chão, subida, vento, caminhão, altitude e profundidade), **Car** (forma, massa, pneus e tração), **Extras** (vidros, ar, teto e asas) e **Engine** (motor, combustível, câmbio e marchas longas).
+- Entre a simulação e as páginas ficam quatro números. Tocar em um deles abre a explicação: gráfico, fórmulas, mostradores ou recibo.
+- Escolher um desafio abre o Lab com a meta presa em cima.
+
+**O que o rascunho ensinou.** Foi medido no Chrome em tamanho de celular, não em um aparelho de verdade.
+- A simulação ocupa cerca de um terço da altura. Em 390 × 664 px, com metade, 23 dos 51 controles ficavam fora da vista; com um terço, 1.
+- Em 150 arrastos entre as páginas, 14% mexeram em um controle sem querer. Quando o controle passou a responder só pela bolinha, 3%.
+- Quem não nota as páginas perde conteúdo, então os nomes das cinco ficam sempre à vista.
+- Durante um desafio, os mundos precisam continuar à mão: a solução conferida da missão `ceiling` é em Vênus.
+- Falta resolver, no celular: setas altas (empuxo e força resultante) passam por trás dos botões de mundo, e no modo pedal a linha de marchas fica cortada em 390 × 664 px.
+
+**Entrega.** Cada lugar com arquivos próprios de código, estilo, textos e testes. O botão voltar funciona, e os links antigos continuam valendo.
 
 **Verificação.**
-- O Nissan Versa manual continua em 22,2 km/L na estrada, com erro de até 2%.
-- Na cidade, o mesmo carro chega a 15,4 km/L com erro de até 10%, trocando a 3.000 rpm e com partida a frio. Hoje o modelo dá 20.
-- O Versa CVT chega a 25,3 km/L na estrada e 17,9 na cidade, com erro de até 5%.
-- Com etanol o carro anda de 0,665 a 0,705 do que anda com gasolina de 30 MJ/L, a de teste brasileira. O medido em 226 carros foi 0,685.
-- As oito missões têm solução nas duas unidades, sem erro no console, em 360 px e no computador.
+- As oito missões resolvidas no navegador, em quilômetros e em milhas.
+- Sem erro no console, rolagem lateral ou texto cortado em 360, 390 e 1.280 px, no claro e no escuro.
+- Em 150 arrastos simulados, no máximo 3% mexem em um controle sem querer.
 
-**Risco.** A pausa nas trocas deixa o carro mais lento: de 0 a 100 km/h, a pesquisa prevê 13,4 s no manual em vez de 11. Missões, testes e textos que citam esses números mudam junto.
+## Etapa Visual
 
-**O que a página não pode prometer.** Turbo, automático e dupla embreagem não economizam sempre: pares de carros reais apontam para os dois lados.
+**Objetivo.** Ver três caminhos funcionando, escolher um e aplicar nos quatro lugares.
+
+**Entrega.** Cores, letras, espaços e cantos em um só arquivo de estilo, com nomes claros, no claro e no escuro. `docs/VISUAL.md` explica em uma página como usar.
+
+**Verificação.** Contraste de pelo menos 4,5 para 1 no texto, testes passando e nenhuma mudança na física nem nas explicações.
+
+## Etapa Desafios
+
+**Objetivo.** Fazer de Challenges um lugar para o qual a pessoa quer voltar.
+
+**Entrega.** Dez desafios novos além dos oito, estrelas para quem muda pouca coisa e um desafio do dia escolhido pela data, sem servidor. O que a pessoa já fez fica no navegador dela.
+
+**Verificação.** Para cada desafio, um teste mostra que existe solução nas duas unidades e que o carro padrão não resolve sozinho.
+
+## Etapa Avenida
+
+**Objetivo.** Dar à avenida um lugar próprio, bom de usar no celular.
+
+**Entrega.** Escolher o carro de cada motorista, ajustar os faróis e a subida da rua, dirigir com acelerador e freio, e um gráfico de tempo contra combustível.
+
+**Verificação.** A energia de cada viagem fecha com erro de até 0,5%, e os mesmos comandos dão sempre o mesmo resultado.
+
+## O que a etapa 3A deixou pronto
+
+- `js/physics.js` usa `js/powertrain.js` para motor, combustível e câmbio. `underHood(s)` junta tudo o que está sob o capô, e `runAt()` devolve combustível, perdas e carga em um ponto.
+- Quem quiser um motor novo acrescenta uma linha em `ENGINES` e outra em `TYPICAL_GEARS`, e um botão no HTML.
+- `test/drive-cycle.js` já dirige um carro nos ciclos oficiais de cidade e estrada, com partida a frio. A 3B leva essa conta para a página.
+
+## Etapa 3B: raio-X do motor e painel de parâmetros
+
+**Objetivo.** Mostrar para onde vai cada gota e deixar a pessoa mexer em cada peça do motor.
+
+**Entrada.** O prompt pronto em `docs/proxima-etapa.md` e, em `docs/pesquisa/fisica-dos-motores.md`, as seções "Os sete ralos", "O que muda com o tempo" e "Os parâmetros".
+
+**Entrega.**
+- Raio-X: as perdas do momento, lado a lado com ar e pneus, com a conta de cada uma passo a passo.
+- O raio-X e os parâmetros de nível B ficam no lugar X-ray (`#xray`), cada parâmetro com o efeito no consumo. Os de nível A ficam à vista, e os de nível B, em grupos que se abrem. A página Engine do Lab ganha só um botão que leva até lá, e o motor configurado vale nos dois lugares.
+- Partida a frio: água e óleo esquentando, com a temperatura do dia.
+- Rotação de troca e consumo nos ciclos oficiais de cidade e estrada.
+
+**Verificação.**
+- A soma das perdas é igual ao combustível em qualquer combinação de parâmetros.
+- Versa manual na cidade em 15,4 km/L, com erro de até 10%, e CVT em 24,9 e 17,9, com erro de até 5%.
+- Partida a frio de 8% a 17% mais cara nos primeiros 505 s a 24 °C.
+
+**Risco.** São 29 parâmetros no 1.6, e 12 deles mudam o consumo em menos de 5% na cidade. Sem hierarquia, a página vira uma mesa de som. Outro cuidado: um motor irreal resolveria quase todo desafio, então o padrão é o motor configurado não valer neles.
+
+**Decisão de 29/12/2026.** O raio-X e o painel ficam no lugar X-ray, e não mais em uma página `/engine/`. Com o site separado em lugares, uma página à parte ficaria fora do desenho.
+
+## Juntar e revisar
+
+**Objetivo.** Reunir as branches em `versao-2`, revisar com olhar de fora e só então pedir o ok para a `main`.
+
+**Verificação.** Todos os desafios resolvidos nas duas unidades, os quatro lugares abrindo direto pelo endereço e cada controle mexido ao menos uma vez.
 
 ## Etapa 4: carro elétrico
 
 **Objetivo.** Mostrar por que o elétrico brilha na cidade e perde vantagem na estrada, e ver a energia voltar para a bateria na descida e na freada.
 
-**Entrada.** `docs/pesquisa/motores-e-cambios.md` e `docs/pesquisa/notas/electric.md`. Nas notas, a seção 3 tem a fórmula de perdas, a 5 os limites da regeneração e a 8 a comparação justa com gasolina.
+**Entrada.** `runElectric()` em `js/powertrain.js`, já testado contra o Leaf, `docs/pesquisa/fisica-dos-motores.md` e `docs/pesquisa/notas/electric.md`. Nas notas, a seção 5 tem os limites da regeneração e a 8 a comparação justa com gasolina.
 
 **Entrega.** Motor elétrico com uma marcha só, bateria com carga visível, frenagem regenerativa, consumo em kWh por 100 km e um motorista elétrico na corrida.
 
@@ -57,7 +133,7 @@ Só as próximas três etapas estão detalhadas. As outras ganham detalhe quando
 
 **Objetivo.** Mostrar quando o motor a gasolina liga e desliga, e por que o híbrido ganha muito na cidade e pouco na estrada.
 
-**Entrada.** `docs/pesquisa/motores-e-cambios.md` e `docs/pesquisa/notas/hybrids.md`. Nas notas, a seção 3 tem a regra de controle pronta (`hybridStep`) e a 5 a correção pela carga da bateria.
+**Entrada.** `hybridStep()` em `js/powertrain.js`, já testado contra o Corolla, e `docs/pesquisa/notas/hybrids.md`. Nas notas, a seção 5 tem a correção pela carga da bateria.
 
 **Entrega.** Três tipos: híbrido leve, híbrido pleno e plug-in. O plug-in aparece em dois modos separados, elétrico e híbrido, porque na Europa os carros de 2023 emitiram 4,6 vezes o valor oficial no uso real.
 
