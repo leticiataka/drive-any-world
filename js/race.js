@@ -23,6 +23,7 @@ export const swatch = (color, dash, name, width = 3) =>
 export function createRace({ world, onBeatEco }) {
   const you = DRIVERS[0].driver;
   const lanes = byId('lanes');
+  const others = DRIVERS.slice(1).map((d) => driveAvenue(d.driver)); // only your driver changes
   let results = [], clock = 0, longest = 1, pace = 12, playing = false, visible = false;
 
   lanes.innerHTML = DRIVERS.map(
@@ -36,7 +37,7 @@ export function createRace({ world, onBeatEco }) {
     '<span><i class="dot" style="background:var(--drag)"></i>On the bar: fuel turned into brake heat</span>';
 
   function compute() {
-    results = DRIVERS.map((d) => driveAvenue(d.driver));
+    results = [driveAvenue(you), ...others];
     longest = Math.max(...results.map((r) => r.time));
     const most = Math.max(...results.map((r) => r.mL));
     results.forEach((r, i) => {

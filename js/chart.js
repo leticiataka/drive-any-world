@@ -5,6 +5,7 @@ import { FONT, colors, fit, isDark } from './theme.js';
 import { num } from './num.js';
 import { newtons } from './text.js';
 import { speed, speedUnit, speedValue } from './units.js';
+import { axisLabels } from './axis.js';
 
 const LEFT = 58, RIGHT = 16, TOP = 14, BOTTOM = 32, POINTS = 160;
 
@@ -52,12 +53,10 @@ export function createChart(canvas, onPick) {
       c.fillText(num(force) + (i === 4 ? ' N' : ''), LEFT - 8, Y(force) + 1);
     }
     const most = speedValue(data.max); // the axis has round numbers in the unit on screen
-    const tick = [5, 10, 20, 25, 50].find((step) => most / step <= 5);
-    for (let value = 0; value <= most; value += tick) {
-      const x = X((value * data.max) / most), last = value + tick > most;
-      c.textAlign = last ? 'right' : 'center';
-      c.fillText(num(value) + (last ? ` ${speedUnit()}` : ''), last ? Math.min(x + 44, w - 2) : x, h - 12);
-    }
+    const labels = axisLabels(most, (value) => X((value * data.max) / most), w, (text) => c.measureText(text).width,
+      (value, last) => num(value) + (last ? ` ${speedUnit()}` : ''));
+    c.textAlign = 'left';
+    for (const { text, left } of labels) c.fillText(text, left, h - 12);
 
     c.save();
     c.beginPath();
@@ -96,7 +95,8 @@ export function createChart(canvas, onPick) {
       c.beginPath();
       c.arc(x, y, 7, 0, 7);
       c.stroke();
-      const text = `top speed: ${speed(data.top.kmh, digits)}`;
+      const beyond = data.top.kmh > data.max * 0.998; // faster than this chart goes
+      const text = `top speed: ${beyond ? 'over ' : ''}${speed(data.top.kmh, digits)}`;
       const width = c.measureText(text).width;
       const left = x > w - 190 ? x - 14 - width : x + 16;
       const ty = Math.max(TOP + 10, y - 24);

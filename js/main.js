@@ -1,6 +1,6 @@
 // The lab: settings, controls, gauges and the animation loop.
 import { WORLDS } from './worlds.js';
-import { CAR, DEFAULTS, ENGINE, EVERYDAY, FUEL, effects, evaluate, speedAt } from './physics.js';
+import { DEFAULTS, EVERYDAY, atRest, changed, effects, evaluate, shiftGears, sprint, underHood } from './physics.js';
 import { createScene } from './scene.js';
 import { createChart } from './chart.js';
 import { createRace, swatch } from './race.js';
@@ -9,15 +9,16 @@ import { showReceipt } from './receipt.js';
 import { lookOf, placeOf } from './landscape.js';
 import { byId, isDark } from './theme.js';
 import { num } from './num.js';
-import { formula, gearName, goals, newtons, notes, situation } from './text.js';
+import { formula, gearing, gearName, goals, newtons, notes, revs, situation, versus } from './text.js';
 import { consumption, distance, economy, isUS, mass, perHour, speed, useUS } from './units.js';
 
 const HORSEPOWER = 745.7; // W
-const REDLINE = speedAt(ENGINE.maxRpm, CAR.gears.length - 1); // m/s at top revs in the last gear
 const NO_TRUCK = 101; // the right end of the truck slider
+const DIAL = 7000; // rpm at the end of the dial, the same for every engine
+const UNDER_HOOD = ['engine', 'fuel', 'gearbox', 'gearing'];
 
 const s = { ...DEFAULTS }; // the car and the world
-const drive = { mode: 'hold', target: 100, pedal: 40, v: 100 / 3.6, braking: false, pace: 5 };
+const drive = { mode: 'hold', target: 100, pedal: 40, v: 100 / 3.6, braking: false, pace: 5, ...atRest() };
 const measured = { sprint: 0, sprintWorld: '', sprintPlace: '', stop: 0, stopFrom: 0, stopPlace: '' };
 let sprintClock = null, stopping = null; // running stopwatch and tape measure
 let chosen = 'drag', now = null;
@@ -44,13 +45,12 @@ function advance(dt) {
   const steps = Math.max(1, Math.ceil((dt * drive.pace) / 0.01));
   const h = (dt * drive.pace) / steps;
   for (let i = 0; i < steps; i++) {
-    now = evaluate(drive, s);
-    const before = drive.v;
-    drive.v = Math.max(0, before + now.accel * h);
-    if (drive.v > REDLINE && drive.v > before) drive.v = Math.max(before, REDLINE); // rev limiter
+    shiftGears(drive, s, h);
+    drive.v = Math.max(0, drive.v + evaluate(drive, s, { fuel: false }).accel * h);
     stopwatch(h);
   }
   now = evaluate(drive, s);
+  drive.ratio = now.engine?.ratio ?? null; // a CVT keeps it until the next frame
 }
 
 function stopwatch(h) {
@@ -83,22 +83,24 @@ const set = (id, text) => { // touch the page only when something changed
 };
 
 function gauges() {
-  const { f, engine } = now;
+  const { f, engine } = now, { joules } = underHood(s);
   const world = WORLDS[s.world];
   const kmh = drive.v * 3.6;
-  set('status', situation(now, drive.pedal));
+  const brief = drive.pace > 1 && ['shifting', 'spooling'].includes(now.state); // over before anyone could read it
+  if (!brief) set('status', situation(now, drive.pedal));
   set('speed', speed(kmh, world.max < 100 ? 1 : 0));
-  set('speed-note', engine ? `${gearName(engine.gear)}, ${num(Math.round(engine.rpm / 50) * 50)} rpm` : `${num(drive.v, 1)} m/s`);
+  set('speed-note', engine ? `${gearName(engine.gear)}, ${revs(engine.rpm)}` : `${num(drive.v, 1)} m/s`);
   const against = f.drag + f.rolling + Math.max(0, f.slope);
   set('against', newtons(f.total));
   set('against-note', f.total < -0.5 ? 'pushing you along' : f.drag > 0.5 ? `${world.fluid.toLowerCase()}: ${num((100 * f.drag) / against)}% of it` : 'none of it from air');
   const watts = Math.max(0, now.possible ? now.push : f.total) * drive.v;
   set('power', `${num(watts / HORSEPOWER, watts < 100 * HORSEPOWER ? 1 : 0)} hp`);
   set('power-note', `${num(watts / 1000, 1)} kW${now.possible ? '' : ' needed'}`);
-  const kmPerL = engine && kmh >= 3 && now.possible ? (drive.v * FUEL.energy) / now.fuel / 1000 : null;
+  const kmPerL = engine && kmh >= 3 && now.possible ? (drive.v * joules) / now.fuel / 1000 : null;
   set('economy', !now.possible ? 'impossible' : kmPerL ? economy(kmPerL) : now.fuelCut ? 'zero' : '–');
   set('economy-note', !now.possible ? 'for this car' : kmPerL ? consumption(100 / kmPerL, kmPerL < 5 ? 0 : 1)
-    : now.fuelCut ? 'fuel cut off' : engine ? perHour((now.fuel / FUEL.energy) * 3600) : 'stopped');
+    : now.fuelCut ? 'fuel cut off' : perHour((now.fuel / joules) * 3600));
+  dials();
 
   const labels = {
     traction: `Traction ${newtons(now.push)}`, drag: `${world.fluid} ${newtons(f.drag)}`, rolling: `Tires ${newtons(f.rolling)}`,
@@ -126,21 +128,33 @@ function gauges() {
   checkMissions(kmh, kmPerL, costs);
 }
 
+function dials() {
+  const { engine } = underHood(s), { rpm, load } = now;
+  const turn = (id, share) => (byId(id).style.transform = `rotate(${(180 * Math.min(1, share)).toFixed(1)}deg)`);
+  turn('needle-rpm', (rpm || 0) / DIAL);
+  turn('needle-load', load);
+  byId('redline').style.strokeDasharray = `0 ${(7 * engine.redline) / DIAL} 7`;
+  set('rpm', rpm ? revs(rpm) : '–');
+  set('rpm-note', `redline at ${num(engine.redline)}`);
+  set('load', rpm ? `${num(load * 100)}%` : '–');
+  set('load-note', now.fuelCut ? 'fuel cut off' : engine.diesel ? 'of all it can push' : 'how full each breath is');
+}
+
 function energy(world) {
   const { f, engine, fuel } = now;
   let parts = [];
   if (engine && fuel > 0 && now.possible) {
-    const wheels = now.push * drive.v;
+    const wheels = now.push * drive.v, spinning = now.spin * now.accel * drive.v; // W the engine keeps to spin itself faster
     const share = (force) => Math.min(Math.max(0, force) * drive.v, wheels);
     parts = [
       ['Engine heat', fuel - engine.power - engine.losses, 'heat'],
       ['Engine friction', engine.losses - (s.airCon ? EVERYDAY.airCon : 0), 'friction'],
       ['Air conditioning', s.airCon ? EVERYDAY.airCon : 0, 'cooling'],
-      ['Gearbox', Math.max(0, engine.power - wheels), 'gearbox'],
+      ['Gearbox', Math.max(0, engine.power - wheels - spinning), 'gearbox'],
       [world.fluid, share(f.drag), 'drag'],
       ['Tires', share(f.rolling), 'rolling'],
       ['Slope', share(f.slope), 'slope'],
-      ['Gaining speed', Math.max(0, now.accel * f.inertia * drive.v), 'car'],
+      ['Gaining speed', Math.max(0, now.accel * f.inertia * drive.v + spinning), 'car'],
     ].filter(([, watts]) => watts / fuel > 0.004);
     const total = parts.reduce((sum, [, watts]) => sum + watts, 0);
     parts = parts.map(([name, watts, color]) => [name, watts / total, color]);
@@ -150,7 +164,7 @@ function energy(world) {
     : '<span style="flex:1;background:var(--line)"></span>';
   byId('energy-legend').innerHTML = parts.length
     ? parts.map(([name, share, color]) => `<span><i class="dot" style="background:var(--${color})"></i>${name} ${num(share * 100, share < 0.0995 ? 1 : 0)}%</span>`).join('')
-    : `<span>${now.possible ? 'No fuel is burning right now.' : 'The car can’t reach this speed.'}</span>`;
+    : `<span>${!now.possible ? 'The car can’t reach this speed.' : fuel ? 'Just enough fuel to keep the engine turning.' : 'No fuel is burning right now.'}</span>`;
 }
 
 function checkMissions(kmh, kmPerL, { changes }) {
@@ -158,11 +172,12 @@ function checkMissions(kmh, kmPerL, { changes }) {
   const holding = drive.mode === 'hold' && Math.abs(kmh - drive.target) < 0.05;
   const there = now.possible && (holding || drive.mode === 'pedal');
   const plain = s.world === 'road' && s.slope === 0 && s.headwind === 0 && now.possible;
+  const stock = !changed(s).some((key) => UNDER_HOOD.includes(key));
   const price = (key) => changes.find((change) => change.key === key)?.share;
   if (s.world === 'water' && there && kmh >= goals.water) missions.complete('water');
   if (plain && holding && f.rolling > 0 && Math.abs(f.drag / f.rolling - 1) < 0.03) missions.complete('tie');
   if (measured.sprintWorld === 'moon' && measured.sprint > 0 && measured.sprint < 25) missions.complete('moon');
-  if (plain && holding && kmh >= goals.saverSpeed - 0.1 && kmPerL >= goals.saver() - 0.05) missions.complete('saver');
+  if (plain && stock && holding && kmh >= goals.saverSpeed - 0.1 && kmPerL >= goals.saver() - 0.05) missions.complete('saver');
   if (holding && price('windows') > 0.001 && Math.abs(price('windows') - price('airCon')) < 0.0025) missions.complete('window');
   if (there && f.netWeight > 0 && f.downforce > f.netWeight) missions.complete('ceiling');
   if (s.world === 'road' && s.ground === 'sand' && s.slope >= 0 && there && kmh >= goals.sand) missions.complete('sand');
@@ -191,8 +206,33 @@ function syncSliders() {
   const wind = byId('in-headwind');
   [wind.min, wind.max, wind.step] = world.liquid ? [-10, 10, 1] : [-80, 120, 5];
   wind.value = s.headwind;
-  for (const key of ['slope', 'mass', 'tirePsi', 'altitude', 'depth']) byId(`in-${key}`).value = s[key];
+  for (const key of ['slope', 'mass', 'tirePsi', 'gearing', 'altitude', 'depth']) byId(`in-${key}`).value = s[key];
   byId('in-truck').value = s.truck || NO_TRUCK;
+}
+
+/** Fuel and gears that this engine and this gearbox have. */
+function fitButtons() {
+  const { engine, ratios } = underHood(s), gears = byId('gear');
+  for (const b of byId('fuel').querySelectorAll('button')) b.hidden = (b.dataset.value === 'diesel') !== !!engine.diesel;
+  press('fuel', engine.diesel ? 'diesel' : s.fuel);
+  if (s.gear > (ratios?.length || 0)) s.gear = 0;
+  press('gear', s.gear);
+  gears.hidden = !ratios; // a CVT has none to choose
+  gears.classList.toggle('six', ratios?.length === 6);
+  gears.lastElementChild.hidden = ratios?.length !== 6;
+}
+
+/** Pickup and revs next to the standard car. It waits for the slider to rest, because each sprint takes thousands of steps. */
+let resting = 0;
+function compare() {
+  clearTimeout(resting);
+  resting = setTimeout(() => {
+    const look = (car) => ({
+      seconds: sprint(100, car, 100, 0.02),
+      rpm: evaluate({ mode: 'hold', v: 100 / 3.6, pedal: 0, braking: false }, car).engine?.rpm ?? null,
+    });
+    set('versus', versus(look(s), look({ ...DEFAULTS, world: s.world }), !changed(s).length));
+  }, 150);
 }
 
 /** Redo everything that depends on a setting: labels, colors and the chart's curves. */
@@ -209,6 +249,9 @@ function refresh() {
   byId('out-truck').textContent = s.truck ? distance(s.truck) : 'none';
   byId('out-altitude').textContent = s.altitude ? distance(s.altitude) : 'sea level';
   byId('out-depth').textContent = distance(s.depth);
+  byId('out-gearing').textContent = gearing(s.gearing);
+  fitButtons();
+  compare();
   byId('pedal-only').hidden = hold;
   for (const el of document.querySelectorAll('[data-only]')) el.hidden = el.dataset.only === 'road' ? s.world !== 'road' : !world.liquid;
   byId('chart-legend').innerHTML =
@@ -228,7 +271,7 @@ choose('worlds', (id) => {
   if (to.max < 100) drive.target = Math.min(drive.target, to.cruise);
   else if (from.max < 100) drive.target = to.cruise;
   if (drive.mode === 'hold') drive.v = to.max < 100 ? Math.min(drive.v, drive.target / 3.6) : from.max < 100 ? drive.target / 3.6 : drive.v;
-  else drive.v = 0;
+  else Object.assign(drive, { v: 0 }, atRest());
   sprintClock = drive.mode === 'pedal' ? 0 : null;
   stopping = null;
   syncSliders();
@@ -248,26 +291,31 @@ choose('units', (value) => {
 });
 choose('mode', (mode) => {
   drive.mode = mode;
-  drive.v = mode === 'pedal' ? 0 : drive.target / 3.6;
+  Object.assign(drive, { v: mode === 'pedal' ? 0 : drive.target / 3.6 }, atRest());
   sprintClock = mode === 'pedal' ? 0 : null;
   stopping = null;
   syncSliders();
 });
-for (const key of ['shape', 'roof', 'wing', 'ground']) choose(key, (value) => (s[key] = value));
+for (const key of ['shape', 'roof', 'wing', 'ground', 'gearbox']) choose(key, (value) => (s[key] = value));
+choose('engine', (value) => {
+  s.engine = value;
+  if (underHood(s).engine.diesel) s.fuel = DEFAULTS.fuel; // it runs on diesel, and gasoline is back when it leaves
+});
+choose('fuel', (value) => value !== 'diesel' && (s.fuel = value));
 for (const key of ['allWheel', 'sealed', 'windows', 'airCon']) choose(key, (value) => (s[key] = value === 'true'));
 choose('gear', (value) => (s.gear = +value));
 byId('in-main').addEventListener('input', (e) => {
   drive[drive.mode === 'hold' ? 'target' : 'pedal'] = +e.target.value;
   refresh();
 });
-for (const key of ['slope', 'headwind', 'mass', 'tirePsi', 'truck', 'altitude', 'depth'])
+for (const key of ['slope', 'headwind', 'mass', 'tirePsi', 'gearing', 'truck', 'altitude', 'depth'])
   byId(`in-${key}`).addEventListener('input', (e) => {
     s[key] = key === 'truck' && +e.target.value === NO_TRUCK ? 0 : +e.target.value;
     refresh();
   });
 byId('standard').addEventListener('click', () => {
   Object.assign(s, DEFAULTS, { world: s.world });
-  for (const key of ['shape', 'allWheel', 'gear', 'sealed', 'windows', 'airCon', 'roof', 'wing', 'ground']) press(key, s[key]);
+  for (const key of ['shape', 'allWheel', 'gear', 'sealed', 'windows', 'airCon', 'roof', 'wing', 'ground', 'engine', 'gearbox']) press(key, s[key]);
   syncSliders();
   refresh();
 });

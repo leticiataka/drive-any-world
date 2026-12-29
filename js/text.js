@@ -1,16 +1,19 @@
 // Every sentence the page builds while it runs. Fixed text lives in index.html.
 import { WORLDS } from './worlds.js';
-import { CAR, DEFAULTS } from './physics.js';
+import { CAR, DEFAULTS, underHood } from './physics.js';
+import { FUELS, GEARBOXES, perLiter } from './powertrain.js';
 import { num } from './num.js';
-import { distance, economy, isUS, mass, speed, volume } from './units.js';
+import { distance, economy, fuelUnit, isUS, mass, speed, torque, volume } from './units.js';
 
 export const newtons = (x) => `${num(x)} N`;
 export const minutes = (t) => {
   const s = Math.round(t);
   return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
 };
-const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th'];
-export const gearName = (gear) => `${ORDINAL[gear]} gear`;
+const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+export const gearName = (gear) => (gear === null ? 'CVT' : `${ORDINAL[gear]} gear`);
+const tens = (x) => num(Math.round(x / 10) * 10);
+export const revs = (rpm) => `${tens(rpm)} rpm`;
 
 /** One sentence about what is going on right now. */
 export function situation(now, pedal) {
@@ -26,7 +29,7 @@ export function situation(now, pedal) {
     case 'stopped':
       return 'Stopped.';
     case 'free':
-      return `Free ride: the slope or the wind pushes ${newtons(-f.total)} more than what holds you back, so the engine cuts the fuel.`;
+      return `Free ride: the slope or the wind pushes ${newtons(-f.total)} more than what holds you back${now.fuelCut ? ', so the engine cuts the fuel' : ''}.`;
     case 'ready':
       return 'Stopped, ready to go.';
     case 'steady':
@@ -34,7 +37,7 @@ export function situation(now, pedal) {
     case 'stall':
       return 'Too few revs for this gear: the engine stalls.';
     case 'overrev':
-      return 'Past the engine’s top revs: here the gearbox sets the limit.';
+      return now.possible ? 'Top revs: the engine won’t spin any faster, so the gearbox sets the limit.' : 'Past the engine’s top revs: here the gearbox sets the limit.';
     case 'gripLimit':
     case 'powerLimit': {
       const n = now.enginesNeeded;
@@ -55,6 +58,10 @@ export function situation(now, pedal) {
       return `Braking: the ground can hold up to ${newtons(f.brakeGrip)}. All that energy turns into heat.`;
     case 'wheelspin':
       return `Wheelspin: the engine sends ${newtons(now.asked)} and the ground only takes ${newtons(f.grip)}.`;
+    case 'shifting':
+      return `Changing gear: for ${num(GEARBOXES.manual.gap, 1)} seconds nothing pushes the car.`;
+    case 'spooling':
+      return `The turbo is still waking up: ${newtons(now.asked)} so far, and more on the way.`;
     case 'wrongGear':
       return 'This gear doesn’t work at this speed.';
     case 'terminal':
@@ -107,10 +114,13 @@ export function formula(id, now, s, { mode, pedal }) {
           ['+', newtons(f.slope), 'slope'],
           ['=', newtons(f.total), now.possible ? 'traction needed to hold this speed' : `traction needed; the car only has ${newtons(now.push)}`],
         ];
+      if (now.state === 'shifting') return [['', newtons(0), 'nothing pushes the car while it changes gear']];
       return [
         ['', `${pedal}%`, 'pedal'],
-        ['×', newtons(now.limit), 'the engine’s best at this speed'],
-        ['=', newtons(now.push), now.slipping ? 'capped by the tires' : pedal ? 'traction on the ground' : 'the engine holds the car back'],
+        ['×', newtons(now.limit), s.gearbox === 'cvt' ? 'the engine’s best at this speed' : 'the engine’s best in this gear'],
+        ...(now.state === 'spooling' ? [['×', `${num((100 * now.asked) / (now.limit * pedal / 100))}%`, 'what the turbo gives so far']] : []),
+        ...(now.spin * now.accel > 5 ? [['−', newtons(now.spin * now.accel), 'kept by the engine to spin itself faster']] : []),
+        ['=', newtons(now.push), now.slipping ? 'capped by the tires' : now.state === 'overrev' ? 'all the rev limiter lets through' : pedal ? 'traction on the ground' : 'the engine holds the car back'],
       ];
     case 'grip':
       return [
@@ -122,11 +132,12 @@ export function formula(id, now, s, { mode, pedal }) {
     case 'accel':
       return [
         ['', newtons(balanced ? 0 : net), !balanced && net < -0.5 ? 'missing force' : 'force left over'],
-        ['÷', `${num(f.inertia)} kg`, w.liquid ? `car + ${num(f.inertia - CAR.rotating * s.mass)} kg of ${fluid} moving along` : 'car and spinning parts'],
+        ['÷', `${num(f.inertia)} kg`, w.liquid ? `car + ${num(f.inertia - CAR.rotating * s.mass)} kg of ${fluid} moving along` : 'car and spinning wheels'],
         ['=', `${num(now.accel, 2)} m/s²`, 'acceleration'],
       ];
     default:
-      if (!now.engine) return [['', now.possible ? '0 kW' : '–', now.possible ? 'no traction, no fuel' : 'the car can’t get here']];
+      if (!now.possible) return [['', '–', 'the car can’t get here']];
+      if (!now.engine) return [['', kW(now.fuel), now.fuel ? 'just enough to keep the engine turning' : 'no traction, no fuel']];
       return [
         ['(', kW(now.engine.power), 'force × speed, plus gearbox loss'],
         ['+', kW(now.engine.losses), 'the engine’s own friction'],
@@ -142,7 +153,13 @@ const NAMES = {
   roof: { rack: 'Empty roof rack', box: 'Cargo box', bikes: 'Two bikes on the roof', tree: 'Christmas tree' },
   wing: { gt: 'Racing wing', f1: 'Formula 1 wings' },
   ground: { rain: 'Heavy rain', gravel: 'Gravel', snow: 'Snow', ice: 'Ice', sand: 'Sand' },
+  engine: { '1.0': '1.0 engine', '1.6': '1.6 engine', '2.0': '2.0 engine', '1.0 turbo': '1.0 turbo engine', 'diesel 1.6': '1.6 diesel engine' },
+  fuel: { e30: 'Brazilian gasoline', e100: 'Ethanol' },
+  gearbox: { 'automatic 6': 'Automatic gearbox', 'dual clutch': 'Dual clutch gearbox', cvt: 'CVT gearbox' },
 };
+
+/** What longer or shorter gears do to the engine at the same road speed. */
+export const gearing = (x) => (x === 1 ? 'standard' : `${num(Math.abs(x - 1) * 100)}% ${x < 1 ? 'fewer' : 'more'} revs`);
 
 /** A changed setting, in a few words. */
 export function changeName(key, s) {
@@ -156,6 +173,7 @@ export function changeName(key, s) {
     tirePsi: `Tires at ${s.tirePsi} psi`,
     allWheel: 'All four wheels pull',
     gear: s.gear ? `Locked in ${gearName(s.gear - 1)}` : '',
+    gearing: `${s.gearing < 1 ? 'Longer' : 'Shorter'} gears, ${gearing(s.gearing)}`,
     sealed: 'Sealed cabin',
     windows: 'Open windows',
     airCon: 'Air conditioning',
@@ -166,8 +184,34 @@ export function changeName(key, s) {
 
 const PLACES = [[750, 'São Paulo'], [1600, 'Denver'], [2250, 'Mexico City'], [2850, 'Quito'], [3650, 'La Paz'], [5350, 'Everest base camp']];
 
-/** Short explanations that sit under some sliders. */
+const ENGINE_NOTES = {
+  '1.0': 'Three small cylinders: little to rub and little air to pump. Short gears make up for the missing push.',
+  '1.6': 'The standard engine: four cylinders and a plain throttle.',
+  '2.0': 'More push when you ask for it. The rest of the time there is more to rub and more air to pump, and that costs fuel.',
+  '1.0 turbo': 'The exhaust spins a fan that packs up to twice the air into a small engine. It takes a moment to wake up.',
+  'diesel 1.6': 'It squeezes the air until the fuel lights by itself, and it never has to suck air through a throttle.',
+};
+const GEARBOX_NOTES = {
+  manual: `At every shift, ${num(GEARBOXES.manual.gap, 1)} seconds go by with nothing pushing the car.`,
+  'automatic 6': 'Six gears and no pause between them. The oil inside drags more, all the time.',
+  'dual clutch': 'The next gear is already waiting, so the push never stops.',
+  cvt: 'No gears: a belt between two cones finds any ratio, and the engine picks the revs that burn least.',
+};
+
+/** Short explanations that sit under some controls. */
 export const notes = {
+  engine: (s) => {
+    const { catalog } = underHood(s);
+    return `${num(catalog.power / 745.7)} hp and ${torque(catalog.torque)}. ${ENGINE_NOTES[s.engine]}`;
+  },
+  fuel: (s) => {
+    const { fuel, engine } = underHood(s), less = 1 - perLiter(fuel) / perLiter(FUELS.e10); // energy, against the standard gasoline
+    const holds = `One ${fuelUnit()} holds ${num(Math.abs(less) * 100)}% ${less > 0 ? 'less' : 'more'} energy`;
+    if (engine.diesel) return `A diesel engine takes only diesel. ${holds} than gasoline.`;
+    if (s.fuel === 'e100') return `${holds}, so you burn more of them. The engine itself pushes a little harder.`;
+    return s.fuel === 'e30' ? `30% ethanol. ${holds}.` : '10% ethanol, as most US pumps sell it.';
+  },
+  gearbox: (s) => GEARBOX_NOTES[s.gearbox],
   truck: (s, v) => {
     if (!s.truck) return 'Follow a truck and let it break the wind for you.';
     const safe = 2 * v; // two seconds
@@ -184,6 +228,15 @@ export const notes = {
     `The ${WORLDS[s.world].fluid.toLowerCase()} holds each door shut with ${newtons(f.door)}, the weight of ${num(f.door / (DEFAULTS.mass * 9.81), 1)} cars. Drag and buoyancy stay the same.`,
 };
 
+/** Pickup and revs next to the standard car. Of each: { seconds: to 100 km/h, rpm: when it holds that speed }, null when it can't. */
+export function versus(mine, standard, same) {
+  const seconds = (car) => `${num(car.seconds, 1)} s`, goal = speed(100);
+  if (!mine.seconds) return `This car never gets to ${goal} here${standard.seconds ? `. The standard one takes ${seconds(standard)}` : ', and neither does the standard one'}.`;
+  if (same) return `This is the standard car: 0 to ${goal} in ${seconds(mine)}, and ${revs(mine.rpm)} when it holds that speed.`;
+  const turning = mine.rpm && standard.rpm ? ` At ${goal} the engine turns at ${revs(mine.rpm)} instead of ${tens(standard.rpm)}.` : '';
+  return `0 to ${goal} in ${seconds(mine)}${standard.seconds ? ` instead of ${seconds(standard)}` : ', where the standard car never gets'}.${turning}`;
+}
+
 /** How your driver compares with the eco driver on the avenue. */
 export function raceSummary(you, eco) {
   const extra = you.mL / eco.mL - 1;
@@ -198,7 +251,7 @@ export function raceSummary(you, eco) {
 }
 
 /** What the missions ask for, in the units of the physics. Round numbers for whoever is reading. */
-export const goals = { water: 14, sand: 60, saverSpeed: 80, saver: () => (isUS() ? 70 / 2.352145 : 30) };
+export const goals = { water: 14, sand: 60, saverSpeed: 80, saver: () => (isUS() ? 68 / 2.352145 : 29) };
 
 export const missions = () => [
   {
@@ -217,8 +270,8 @@ export const missions = () => [
     why: 'The best acceleration there is friction × gravity × the share of weight on the driven wheels. A bigger engine wouldn’t help.',
   },
   {
-    id: 'saver', goal: `Get ${economy(goals.saver(), 0)} at ${speed(goals.saverSpeed)} on a flat road`,
-    hint: 'One change isn’t enough. Attack the air and the tires at the same time.',
+    id: 'saver', goal: `Get ${economy(goals.saver(), 0)} at ${speed(goals.saverSpeed)} on a flat road, without opening the hood`,
+    hint: 'A better shape isn’t enough, and neither are harder tires. Attack the air and the tires at the same time.',
     why: 'Fuel per kilometer is a force: every newton you remove saves the same fuel, whether it came from the air or the tires.',
   },
   {

@@ -31,5 +31,8 @@ export const consumption = (liters, digits = 1) =>
   us ? `${num((liters * MILE) / GALLON, digits && 2)} gal/100 mi` : `${num(liters, digits)} L/100 km`;
 export const distance = (m) => (us ? `${num(m / FOOT)} ft` : `${num(m)} m`);
 export const mass = (kg) => (us ? `${num(kg / POUND)} lb` : `${num(kg)} kg`);
+export const torque = (newtonMeters) => (us ? `${num(newtonMeters / 1.355818)} lb-ft` : `${num(newtonMeters)} Nm`);
+/** The unit fuel is sold in. */
+export const fuelUnit = () => (us ? 'gallon' : 'liter');
 export const volume = (mL) => (us ? `${num(mL / OUNCE, 1)} fl oz` : `${num(mL)} mL`);
 export const perHour = (liters) => (us ? `${num(liters / GALLON, 2)} gallons per hour` : `${num(liters, 1)} L per hour`);

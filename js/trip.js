@@ -1,10 +1,13 @@
 // The avenue: the same 2.4 km driven by different people. Pure simulation, no page.
-import { burn, CAR, ENGINE, engineLosses, forces, DEFAULTS, FUEL, rpmAt, torqueAt } from './physics.js';
+import { FUEL_CUT, forceFrom, spinningMass, torqueFor } from './powertrain.js';
+import { CAR, DEFAULTS, bestGear, forces, heldBack, mostTorque, richer, rpmAt, runAt, underHood } from './physics.js';
 
 export const AVENUE = { length: 2400, lights: [700, 1500, 2400], wait: 4 }; // m, m, s
-const INERTIA = CAR.rotating * DEFAULTS.mass;
-const GRIP = forces(0, DEFAULTS).grip;
-const IDLE = burn(0, ENGINE.idleRpm).fuel;
+const HOOD = underHood(DEFAULTS), { engine: ENGINE, box: BOX, ratios: RATIOS } = HOOD; // everyone drives the standard car
+const { inertia: INERTIA, grip: GRIP } = forces(0, DEFAULTS);
+const WHEEL = CAR.wheelRadius, SLOWEST = CAR.slowestRpm;
+const IDLE = runAt(ENGINE.idle, 0, HOOD).fuel;
+const KEPT = runAt(2000, 60, HOOD).efficiency * (1 - BOX.share); // of one more joule of fuel, what reaches the wheels
 const CREEP = 20 / 3.6; // coasting never drops below this before the light
 const resistance = (v) => forces(v, DEFAULTS).total;
 
@@ -20,14 +23,17 @@ export function driveAvenue(driver, dt = 0.05) {
   const cruise = driver.cruise / 3.6;
   const glideTo = (driver.glideTo || 0) / 3.6;
   const off = driver.coast === 'off';
-  const top = CAR.gears.length - 1;
+  const top = RATIOS.length - 1;
   const samples = [[0, 0, 0, 0, 'a']];
   const audit = { traction: 0, resistance: 0, brakes: 0, engineBraking: 0 };
   let x = 0, v = 0, t = 0, fuel = 0, gear = 0, next = 0, stopped = 0, gliding = false, phase = 'a', step = 0;
+  let gap = 0, lifted = 0; // seconds of the shift still to go, seconds with the foot off
+  let steady = { v: -1 }; // holding a speed burns the same at every instant, so it is worked out once
+  const injected = (rpm) => (lifted >= FUEL_CUT.after && rpm > FUEL_CUT.manual ? 0 : IDLE);
 
   while (next < lights.length && t < 900) {
     const distance = lights[next] - x;
-    let accel = 0, burning = 0;
+    let accel = 0, burning = 0, pressing = false;
     if (stopped > 0) {
       stopped -= dt;
       phase = 's';
@@ -44,59 +50,67 @@ export function driveAvenue(driver, dt = 0.05) {
         phase = 'b';
         accel = -needed;
         audit.brakes += Math.max(0, INERTIA * needed - resistance(v)) * v * dt;
-        if (rpmAt(v, gear) < ENGINE.minRpm && gear > 0) gear--;
-        burning = off || rpmAt(v, gear) > 1100 ? 0 : IDLE;
+        while (gear > 0 && rpmAt(v, gear) < SLOWEST) gear--;
+        burning = off ? 0 : injected(rpmAt(v, gear));
       } else if ((nearLight || gliding) && v > (nearLight ? CREEP : glideTo)) {
         phase = 'c';
-        while (gear < top && rpmAt(v, gear + 1) >= ENGINE.minRpm) gear++;
-        while (gear > 0 && rpmAt(v, gear) < ENGINE.minRpm) gear--;
-        const rpm = rpmAt(v, gear);
-        const engineBrake = driver.coast === 'gear' ? engineLosses(rpm, 0) / v : 0;
-        accel = -(resistance(v) + engineBrake) / INERTIA;
-        audit.engineBraking += engineBrake * v * dt;
-        burning = off || (driver.coast === 'gear' && rpm > 1100) ? 0 : IDLE;
+        while (gear < top && rpmAt(v, gear + 1) >= SLOWEST) gear++;
+        while (gear > 0 && rpmAt(v, gear) < SLOWEST) gear--;
+        const rpm = rpmAt(v, gear), inGear = driver.coast === 'gear';
+        const held = inGear ? (heldBack(rpm, HOOD) * RATIOS[gear]) / WHEEL : 0;
+        const spin = inGear ? spinningMass(ENGINE, RATIOS[gear], WHEEL) : 0;
+        accel = -(resistance(v) + held) / (INERTIA + spin);
+        audit.engineBraking += (-accel * INERTIA - resistance(v)) * v * dt; // what is left after the engine gives its spin back
+        burning = off ? 0 : inGear ? injected(rpm) : IDLE;
       } else {
         gliding = false;
+        pressing = true;
         const target = nearLight ? CREEP : cruise;
-        if (v < target - 0.02) {
+        if (gap <= 0 && v < target - 0.02) {
+          const before = gear;
+          while (gear < top && rpmAt(v, gear) > driver.shiftRpm && rpmAt(v, gear + 1) >= SLOWEST) gear++;
+          if (gear > before && v > 1) gap = BOX.gap;
+        }
+        if (gap > 0) { // changing gear: the car rolls and nothing pushes it
           phase = 'a';
-          while (gear < top && rpmAt(v, gear) > driver.shiftRpm && rpmAt(v, gear + 1) >= ENGINE.minRpm) gear++;
-          const rpm = Math.max(rpmAt(v, gear), ENGINE.minRpm);
-          const torque = driver.pedal * torqueAt(Math.min(rpm, ENGINE.maxRpm));
-          const push = Math.min(((torque * CAR.gears[gear]) / CAR.wheelRadius) * CAR.driveline, GRIP);
-          accel = (push - resistance(v)) / INERTIA;
-          burning = burn((torque * rpm * Math.PI) / 30, rpm).fuel;
+          gap -= dt;
+          accel = -resistance(v) / INERTIA;
+          burning = IDLE;
+        } else if (v < target - 0.02) {
+          phase = 'a';
+          const turning = rpmAt(v, gear), rpm = Math.min(Math.max(turning, SLOWEST), ENGINE.redline);
+          const force = driver.pedal * forceFrom(BOX, RATIOS[gear], rpm, mostTorque(rpm, HOOD), WHEEL);
+          const spin = turning >= SLOWEST ? spinningMass(ENGINE, RATIOS[gear], WHEEL) : 0; // the engine speeds up too
+          accel = Math.min((force - resistance(v)) / (INERTIA + spin), (GRIP - resistance(v)) / INERTIA);
           if (v + accel * dt > target) accel = (target - v) / dt;
+          burning = runAt(rpm, torqueFor(BOX, RATIOS[gear], rpm, force, WHEEL), HOOD).fuel * richer(accel);
           if (glideTo && !nearLight && v + accel * dt >= target - 0.02) gliding = true;
         } else {
           phase = 'h';
-          burning = Infinity;
-          for (let g = 0; g <= top; g++) {
-            const rpm = rpmAt(v, g);
-            if (rpm < ENGINE.minRpm || rpm > ENGINE.maxRpm) continue;
-            const b = burn((resistance(v) * v) / CAR.driveline, rpm).fuel;
-            if (b < burning) [burning, gear] = [b, g];
-          }
+          if (Math.abs(v - steady.v) > 1e-3) steady = { v, ...bestGear(v, resistance(v), DEFAULTS) };
+          burning = steady.fuel;
+          gear = steady.gear;
         }
-        audit.traction += Math.max(0, accel * INERTIA + resistance(v)) * v * dt;
+        audit.traction += (accel * INERTIA + resistance(v)) * v * dt;
       }
       audit.resistance += resistance(v) * v * dt;
       v = Math.max(0, v + accel * dt);
       x += v * dt;
       if (lights[next] - x < 0.4 || (phase === 'b' && v < 0.15)) {
         x = lights[next];
-        v = 0;
+        v = gap = 0;
         stopped = next < lights.length - 1 ? wait : 0.01;
       }
     }
+    lifted = pressing ? 0 : lifted + dt;
     t += dt;
     fuel += burning * dt;
-    if (++step % 3 === 0 || stopped > 0 || v === 0) samples.push([t, x, v * 3.6, (fuel / FUEL.energy) * 1000, phase]);
+    if (++step % 3 === 0 || stopped > 0 || v === 0) samples.push([t, x, v * 3.6, (fuel / HOOD.joules) * 1000, phase]);
   }
   return {
     samples, audit, time: t,
-    mL: (fuel / FUEL.energy) * 1000,
-    brakeMl: (audit.brakes / (ENGINE.indicated * CAR.driveline) / FUEL.energy) * 1000, // fuel that became brake heat
+    mL: (fuel / HOOD.joules) * 1000,
+    brakeMl: (audit.brakes / KEPT / HOOD.joules) * 1000, // fuel that became brake heat
   };
 }
 

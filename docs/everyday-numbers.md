@@ -1,19 +1,19 @@
 # Where the everyday numbers come from
 
-Each choice is a single number in `js/physics.js`. Real cars vary a lot, so the goal is to land between the cars that were tested. `test/everyday.test.js` checks it.
+Each choice is a single number in `js/physics.js`. Real cars vary a lot, so the goal is to land between the cars that were tested. `test/everyday.test.js` checks it. Engines, fuels and gearboxes are in [calibration.md](calibration.md).
 
 ## Measured on real cars
 
 | Choice | In the model | This car loses | Tests found |
 |---|---|---|---|
 | Open windows | +0.10 m² of drag area | 5 to 8% of its km/L at 80 to 129 km/h | 4 to 8.5% on a Toyota Corolla, 1 to 4% on a Ford Explorer ([Oak Ridge][ornl]) |
-| Empty roof rack | +0.10 m² | 7% at 105 km/h | 11% on a Nissan Altima, 2% on a Toyota RAV4 ([Consumer Reports][cr]) |
-| Cargo box | +0.26 m² | 15% at 97 km/h | 22% on a Corolla, 9% on an Explorer ([Oak Ridge][ornl]) |
-| Two bikes | +0.42 m² | 24% at 105 km/h | 28% on an Altima, 19% on a RAV4 ([Consumer Reports][bikes]) |
-| Christmas tree | +0.56 m² | 30% at 105 km/h | 30% on a GMC Terrain, with 70% more drag ([GM wind tunnel][tree]) |
+| Empty roof rack | +0.10 m² | 6% at 105 km/h | 11% on a Nissan Altima, 2% on a Toyota RAV4 ([Consumer Reports][cr]) |
+| Cargo box | +0.26 m² | 14% at 97 km/h | 22% on a Corolla, 9% on an Explorer ([Oak Ridge][ornl]) |
+| Two bikes | +0.42 m² | 22% at 105 km/h | 28% on an Altima, 19% on a RAV4 ([Consumer Reports][bikes]) |
+| Christmas tree | +0.56 m² | 28% at 105 km/h | 30% on a GMC Terrain, with 70% more drag ([GM wind tunnel][tree]) |
 | Air conditioning | 1.5 kW from the engine | 0.8, 0.4 and 0.3 L/100 km at 50, 90 and 130 km/h | 1.1, 0.5 and 0.2 L/100 km on a Kia Ceed 1.6 ([Skrúcaný et al., 2020][ac]) |
 
-Open windows and air conditioning cost the same at about 102 km/h here. The [US Department of Energy][doe] places that point near 97 km/h for a Corolla with the compressor working half the time, and near 121 km/h with it always on.
+Open windows and air conditioning cost the same at about 104 km/h here. The [US Department of Energy][doe] places that point near 97 km/h for a Corolla with the compressor working half the time, and near 121 km/h with it always on.
 
 ## From physics and published coefficients
 
@@ -25,7 +25,7 @@ Open windows and air conditioning cost the same at about 102 km/h here. The [US 
 | Sand | rolling resistance of 0.30 | Wong, quoted by [hpwizard][hp] |
 | Soft tires on sand | resistance × (pressure / 32 psi)^0.6 | Letting air out cut it by 8 to 19% on sand and raised it by 7 to 12% on tarmac, in a [study of camel carts][camel] |
 | Aquaplaning | 10.35 × √psi, in mph | [NASA TN D-2056][nasa]. It holds for worn tires or water deeper than the tread |
-| Altitude | density from temperature and pressure | [NASA Glenn][air]. The engine loses torque in the same proportion |
+| Altitude | density from temperature and pressure | [NASA Glenn][air]. The engine breathes the same thin air: at 3,640 m the 1.6 takes 49% longer to reach 100 km/h and the 1.0 turbo, whose compressor makes up for part of it, 37% |
 
 ## Estimates
 

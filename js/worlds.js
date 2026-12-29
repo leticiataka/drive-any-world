@@ -3,7 +3,7 @@
 // Venus and Mars: NASA planetary fact sheets. Honey at about 22 °C: Anton Paar viscosity tables.
 export const WORLDS = {
   road: {
-    place: 'on the road', fluid: 'Air', rho: 1.2, viscosity: 0, g: 9.81, mu: 0.9, max: 200, cruise: 100,
+    place: 'on the road', fluid: 'Air', rho: 1.2, viscosity: 0, g: 9.81, mu: 0.9, max: 250, cruise: 100,
     streaks: 24, streak: 'rgba(255,255,255,.9)', streakWidth: 2,
     sky: ['#6db7e8', '#d5ecf8'], far: '#a5ccd6', near: '#86b56c', ground: '#70767c', lane: '#454a50', dash: '#f4f4f4',
     title: '#0d2638', band: ['#e4f1fa', '#18242d'],

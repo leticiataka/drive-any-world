@@ -82,7 +82,8 @@
         <button type="button" data-value="2" aria-pressed="false" aria-label="2nd gear">2</button>
         <button type="button" data-value="3" aria-pressed="false" aria-label="3rd gear">3</button>
         <button type="button" data-value="4" aria-pressed="false" aria-label="4th gear">4</button>
-        <button type="button" data-value="5" aria-pressed="false" aria-label="5th gear">5</button></div>
+        <button type="button" data-value="5" aria-pressed="false" aria-label="5th gear">5</button>
+        <button type="button" data-value="6" aria-pressed="false" aria-label="6th gear" hidden>6</button></div>
       <div class="options" id="sealed" role="group" aria-label="Cabin" data-only="liquid" hidden><span>Cabin</span>
         <button type="button" data-value="false" aria-pressed="true">Flooded</button>
         <button type="button" data-value="true" aria-pressed="false">Sealed</button></div>
@@ -93,6 +94,44 @@
       <div class="legend" id="energy-legend"></div>
       <h3>Stopwatch and tape measure</h3>
       <p id="measured"></p>
+    </div>
+    <div id="hood">
+      <div class="settings">
+        <h2 class="wide">Under the hood</h2>
+        <div class="options wide" id="engine" role="group" aria-label="Engine"><span>Engine</span>
+          <button type="button" data-value="1.0" aria-pressed="false">1.0</button>
+          <button type="button" data-value="1.6" aria-pressed="true">1.6</button>
+          <button type="button" data-value="2.0" aria-pressed="false">2.0</button>
+          <button type="button" data-value="1.0 turbo" aria-pressed="false">1.0 turbo</button>
+          <button type="button" data-value="diesel 1.6" aria-pressed="false">1.6 diesel</button>
+          <small id="note-engine"></small></div>
+        <div class="options wide" id="fuel" role="group" aria-label="Fuel"><span>Fuel</span>
+          <button type="button" data-value="e10" aria-pressed="true">Gasoline</button>
+          <button type="button" data-value="e30" aria-pressed="false">Brazilian gasoline</button>
+          <button type="button" data-value="e100" aria-pressed="false">Ethanol</button>
+          <button type="button" data-value="diesel" aria-pressed="false" hidden>Diesel</button>
+          <small id="note-fuel"></small></div>
+        <div class="options wide" id="gearbox" role="group" aria-label="Gearbox"><span>Gearbox</span>
+          <button type="button" data-value="manual" aria-pressed="true">Manual</button>
+          <button type="button" data-value="automatic 6" aria-pressed="false">Automatic</button>
+          <button type="button" data-value="dual clutch" aria-pressed="false">Dual clutch</button>
+          <button type="button" data-value="cvt" aria-pressed="false">CVT</button>
+          <small id="note-gearbox"></small></div>
+        <label class="wide"><span>Long or short gears</span><output id="out-gearing"></output><input type="range" id="in-gearing" min="0.75" max="1.2" step="0.05" value="1"><small>Long gears turn the engine less for the same distance: less fuel, and less push.</small></label>
+      </div>
+      <div>
+        <div class="gauges">
+          <div><small>Engine speed</small>
+            <svg class="dial" viewBox="0 0 120 66" aria-hidden="true"><path d="M12 60a48 48 0 0 1 96 0"/><path class="red" id="redline" pathLength="7" d="M12 60a48 48 0 0 1 96 0"/><path class="ticks" d="M22.2 41.8L11.3 36.6M33.8 27.2L26.3 17.8M50.7 19.1L48.0 7.4M69.3 19.1L72.0 7.4M86.2 27.2L93.7 17.8M97.8 41.8L108.7 36.6"/><line id="needle-rpm" x1="60" y1="60" x2="20" y2="60"/><circle cx="60" cy="60" r="5"/></svg>
+            <b id="rpm">–</b><small id="rpm-note">–</small></div>
+          <div><small>Engine load</small>
+            <svg class="dial" viewBox="0 0 120 66" aria-hidden="true"><path d="M12 60a48 48 0 0 1 96 0"/><path class="ticks" d="M30.3 30.3L21.8 21.8M60.0 18.0L60.0 6.0M89.7 30.3L98.2 21.8"/><line id="needle-load" x1="60" y1="60" x2="20" y2="60"/><circle cx="60" cy="60" r="5"/></svg>
+            <b id="load">–</b><small id="load-note">–</small></div>
+        </div>
+        <h3>Against the standard car</h3>
+        <p id="versus"></p>
+        <small id="fair">At a steady speed, the other gearboxes save fuel only because their gears are longer, and that also explains part of what a turbo or a diesel saves. Real cars go both ways: some burn less than the plain manual, some burn more.</small>
+      </div>
     </div>
     <div class="settings" id="everyday">
       <h2 class="wide">Everyday choices</h2>
@@ -189,8 +228,10 @@
   <div class="wrap">
     <h2>What this model simplifies</h2>
     <ul>
-      <li>It’s a generic car with a 1.6-liter engine, 94 hp and gasoline with 31 MJ per liter. The engine is set so that a real 1.6 gets its <a href="https://github.com/leticiataka/drive-any-world/blob/main/docs/calibration.md">measured economy on the US highway test</a>.</li>
-      <li>The engine is always warm and in its best gear. Real city driving uses more, and below <span data-us="37 mph">60 km/h</span> the numbers here are a best case.</li>
+      <li>It’s a generic car. The standard one has a 1.6-liter engine, 115 hp and gasoline with 31 MJ per liter. Every loss in the engine is worked out by itself, and a real 1.6 gets its <a href="https://github.com/leticiataka/drive-any-world/blob/main/docs/calibration.md">measured economy on the US highway test</a>.</li>
+      <li>The engine is always warm and, at a steady speed, in its best gear. Real city driving uses more, and below <span data-us="37 mph">60 km/h</span> the numbers here are a best case.</li>
+      <li>Each engine comes with the gears its kind usually has. The diesel is a bigger measured engine scaled down, and the losses of the dual clutch are an estimate.</li>
+      <li>The automatic and the CVT have no torque converter here. A real one pushes harder when setting off and burns more standing still in gear.</li>
       <li>The engine runs in every world, even flooded or with no oxygen. That’s the fun of it.</li>
       <li>Windows, roof loads, wings, rain, sand and the rest come from <a href="https://github.com/leticiataka/drive-any-world/blob/main/docs/everyday-numbers.md">published tests</a>, simplified to one number each. Your car will differ.</li>
       <li>Outside the road, the ground is the same everywhere: friction 0.9 when dry, 0.6 in liquids. Real loose soil grips differently.</li>
